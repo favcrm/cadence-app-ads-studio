@@ -1,6 +1,6 @@
 # Ads Studio Query & Live Tool Reference
 
-All Ads Studio tables enforce `read_role: "owner"`. All list reads use `records.list` with `limit <= 100`; always follow `next_cursor` until `null` before computing totals.
+All Ads Studio tables enforce `read_role: "owner"`. Follow every `next_cursor` from `records.list` before treating a result as complete. Saved `*_7d` metrics are campaign snapshots, not arbitrary time windows; the schema stores no report dates or fetch timestamp.
 
 ## Tables and fields
 
@@ -15,7 +15,7 @@ All Ads Studio tables enforce `read_role: "owner"`. All list reads use `records.
 ### 2. `ad_campaigns`
 - Keys & identity: `campaign_key` (immutable), `account_key` (references `ad_accounts.account_key`), `platform` (`meta` | `google`), `external_campaign_id`, `name`, `objective`, `status` (`ACTIVE` | `PAUSED` | `LIMITED`)
 - Metrics (integer minor units / integers): `daily_budget_minor`, `spend_7d_minor`, `impressions_7d`, `clicks_7d`, `google_conversions` (nullable integer), `meta_actions_json` (nullable JSON array of `{ "actionType": string, "value": number }`), `cpa_minor` (nullable integer), `ad_sets_json` (JSON array of `{ "name", "status", "budgetMinor", "spendMinor", "clicks" }`)
-- Example filtered read for high-CPA candidates:
+- Example campaign snapshot sorted by saved spend:
 ```json
 {
   "table": "ad_campaigns",
@@ -25,7 +25,7 @@ All Ads Studio tables enforce `read_role: "owner"`. All list reads use `records.
 }
 ```
 - Never combine `meta_actions_json` action types with each other or with `google_conversions`. Report Meta `purchase`, `lead`, or other action types on separate lines.
-- Default outlier threshold in domain logic: `cpa_minor > 18000` (`HK$180.00`). Flag `status: "LIMITED"` campaigns alongside CPA outliers.
+- The UI's HKD CPA marker is not a cross-currency or cross-outcome benchmark. A saved `ACTIVE` status does not establish current delivery.
 
 ### 3. `audit_events` (`append_only: true`)
 - Fields: `event_key` (immutable), `kind` (`sync` | `proposal` | `alert` | `approval`), `summary`, `summary_zh` (nullable), `occurred_at`
@@ -38,17 +38,23 @@ All Ads Studio tables enforce `read_role: "owner"`. All list reads use `records.
 
 ## Live Connected Read Tools (`effect: "read"`)
 
-Discover connected tools via `find_tools` (UI), `connected_tools_list` (MCP), or `cadence --org <org> platform connected-tools` (CLI):
-- **Meta Ads:** `meta_ads_list_accounts`, `meta_ads_list_campaigns`, `meta_ads_list_adsets`, `meta_ads_list_ads`, `meta_ads_list_creatives`, `meta_ads_get_insights` (supports `level: "campaign" | "adset" | "ad"` and projects `action_types`, `action_counts`, `action_value_types`, `action_value_amounts`).
-- **Google Ads:** `google_ads_list_accounts`, `google_ads_list_campaigns`, `google_ads_list_ad_groups`, `google_ads_search_terms` (GAQL against `ad_group` and `search_term_view`).
+Discover **installed app** records and skills separately from **connected external accounts**:
+
+| Surface | App records and skills | Live connected reads |
+| --- | --- | --- |
+| Chat | `app_describe` / `app_skill`, then `app_call` for declared reads | Discover with `find_tools`, call a qualified read with `use_tool`. |
+| Workspace MCP | `app_describe` / `app_skill` (or the published app skill resource), then `app_call` for declared reads. Owner-only tables need the owner-read grant. | Discover `connected_tools_list`, then `connected_read` using the returned account connection and schema. For code mode, discover with `search` and run these reads in `execute`. |
+| Hosted CLI | `cadence --org <org> app describe ads-studio`, `app skill ads-studio spend-audit`, and `app call` for declared reads | `platform connected-tools` and `platform call --connection` only when available to the current caller. If agent mode refuses discovery or execution, report the refusal and no live result; do not switch identities, guess a connection or bypass via a different transport. |
+
+Possible tools include `meta_ads_get_insights`, `meta_ads_list_adsets`, `meta_ads_list_ads`, `google_ads_list_ad_groups` and `google_ads_search_terms`. Use only discovered, qualified tools and their current input/output schema. Confirm level, dates, returned metrics, attribution and paging explicitly. A capped projection without a usable continuation does not support a complete report; absent messaging actions or WhatsApp attribution cannot be inferred.
 
 ## Opening Ads Studio on screen (`canvas_open`)
 
 Declared navigation sections and views in `screens/ads-studio/screens.json`:
-- `overview` — 7-day summary cards, channel conversion split, spend pacing vs guardrails (`params`: `range` `7d|30d|month`, `platform` `all|meta|google`)
-- `campaigns` / `campaign_audit` — campaign table with filters and ad-set drawer (`params`: `range`, `platform`, `status` `all|ACTIVE|PAUSED|LIMITED`, `q`)
-- `campaign` — opens the campaign detail drawer for `id` (`section: "campaigns"`, `params`: `id`)
+- `overview` — saved seven-day summary (`range` omitted or `7d`, `platform`: `all|meta|google`)
+- `campaigns` / `campaign_audit` — saved campaign table, not ad-level metrics (`range` omitted or `7d`, `platform`, `status`: `all|ACTIVE|PAUSED|LIMITED`, `q`)
+- `campaign` — opens one saved campaign (`params.id` or `record_id` for the Ads Studio record)
 - `creatives` — Workspace Media asset pointers and copy specs
 - `accounts` — Meta/Google account connections and daily guardrails
 
-Pass `app: "ads-studio"` with `view` (or `section`) and validated `params` (plus optional `record_id` / `title`) to `canvas_open`.
+Pass `app: "ads-studio"` with the declared `view` and its validated `params` to `canvas_open`. When showing live results in chat, label a companion Canvas as saved data; it cannot render an unsupported date or entity level.

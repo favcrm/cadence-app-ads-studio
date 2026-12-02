@@ -146,7 +146,8 @@ export function CampaignsTab({
       cellClassName: "ads-num-col num",
       cell: ({ profile: c }) => {
         const curr = accountCurrency(accounts, c.account_key);
-        return isCpaOutlier(c.cpa_minor) ? (
+        const isHkd = accounts.some(({ profile }) => profile.account_key === c.account_key && profile.currency === "HKD");
+        return isHkd && isCpaOutlier(c.cpa_minor) ? (
           <div>
             <span className="ads-cpa-warn">{fmtMoney(c.cpa_minor, curr)}</span>
             <div className="text-micro" style={{ color: "var(--color-warn)" }}>

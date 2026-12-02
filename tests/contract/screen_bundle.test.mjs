@@ -38,6 +38,9 @@ describe("ads-studio built screen bundle contract", () => {
       "creatives",
       "accounts",
     ]);
+    for (const id of ["overview", "campaigns", "campaign_audit"]) {
+      expect(decl.views.find((view) => view.id === id)?.params.range.values).toEqual(["7d"]);
+    }
 
     let total = 0;
     for (const asset of decl.assets) {

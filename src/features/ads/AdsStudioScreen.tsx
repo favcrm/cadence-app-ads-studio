@@ -64,7 +64,6 @@ function Mounted() {
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [busySeed, setBusySeed] = useState(false);
 
-  const [range, setRange] = useState("7d");
   const [platformFilter, setPlatformFilter] = useState<"all" | Platform>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | CampaignStatus>("all");
   const [search, setSearch] = useState("");
@@ -103,7 +102,6 @@ function Mounted() {
   useEffect(() => {
     const params = snapshot?.route.params;
     if (!params) return;
-    if (params.range && ["7d", "30d", "month"].includes(params.range)) setRange(params.range);
     if (params.platform && ["all", "meta", "google"].includes(params.platform)) {
       setPlatformFilter(params.platform as "all" | Platform);
     }
@@ -263,6 +261,8 @@ function Mounted() {
     actions.includes("records.batch");
   const canConnect = !canvas && actions.includes("connections.connect");
 
+  const requestedRange = route.params?.range;
+  const unsupportedRange = requestedRange !== undefined && requestedRange !== "7d";
   const activeParams = Object.entries(route.params ?? {});
 
   return (
@@ -280,7 +280,7 @@ function Mounted() {
         </div>
       </div>
 
-      {canvas && activeParams.length > 0 && (
+      {canvas && !unsupportedRange && activeParams.length > 0 && (
         <div className="ads-route-params">
           <span>{t("Read-only canvas view · route params active:")}</span>
           {activeParams.map(([k, v]) => (
@@ -291,7 +291,9 @@ function Mounted() {
         </div>
       )}
 
-      {loadErr ? (
+      {unsupportedRange ? (
+        <ErrorNotice>{t("This date range is unavailable. Ads Studio only has saved 7-day campaign snapshots.")}</ErrorNotice>
+      ) : loadErr ? (
         <ErrorNotice onRetry={() => void refresh()}>{loadErr}</ErrorNotice>
       ) : data === null ? (
         <Loading>{t("Opening Ads Studio…")}</Loading>
@@ -305,9 +307,7 @@ function Mounted() {
               connectionsByPlatform={connectionsByPlatform}
               canWrite={canWrite}
               seeding={busySeed}
-              range={range}
               platformFilter={platformFilter}
-              onRangeChange={setRange}
               onPlatformChange={setPlatformFilter}
               onSeedStarter={async () => {
                 setBusySeed(true);

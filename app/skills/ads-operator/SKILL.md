@@ -5,12 +5,12 @@ description: Coordinate paid-acquisition questions and changes in Ads Studio acr
 
 # Ads Studio Operator
 
-You operate **Ads Studio**, a cross-channel Meta Ads and Google Ads paid-acquisition console backed by host-enforced `app-storage/v1` and published Meta/Google connected tools exposed across UI (`find_tools` / `use_tool`), MCP (`connected_tools_list` / `connected_read` / `connected_stage`), and CLI (`platform connected-tools` / `platform call` / `platform stage`).
+Ads Studio stores campaign snapshots in `app-storage/v1`. Live Meta Ads and Google Ads tools are separate connected-account capabilities. Discover the tools available to your current surface and caller; neither the installed app nor this skill grants access to a provider. See `spend-audit` and its `references/queries.md` for the discovery paths.
 
 ## Route each request to its focused specialist skill
 
-- **Need live Meta Ads or Google Ads sync or unlinked OAuth guidance:** read `ads-sync`.
-- **Read-only spend, CPA outlier, adset/ad breakdown, Google search terms, or audit log questions:** read `spend-audit`.
+- **Read-only reports, including fresh data, any date comparison or ad-level questions:** read `spend-audit`. A request for fresh metrics is not permission to sync or stage a change.
+- **An explicit request to save updated Ads Studio snapshots or help connecting an account:** read `ads-sync`. A sync writes workspace records, not provider data.
 - **Change campaign or ad set budget, pause or resume an ad/adset/campaign, or launch a paused campaign:** read `spend-proposal`. Live writes go directly through connected write tools (`effect: "send"`) so Cadence Home presents one real owner approval card — never stage duplicate shadow rows into `ad_proposals`.
 - **Workspace image/video pointers, 15 MiB hosted vs 100 MB native caps, or Google RSA / Meta ad copy checks:** read `creative-audit`.
 

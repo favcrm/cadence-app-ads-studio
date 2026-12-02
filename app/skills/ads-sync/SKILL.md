@@ -7,10 +7,12 @@ description: Sync connected Meta Ads and Google Ads accounts, live campaigns, an
 
 Read [references/mapping.md](references/mapping.md) before mapping upstream platform fields into `ad_accounts` and `ad_campaigns`.
 
+Only run a sync when the owner asks to update saved snapshots. For a fresh report without a workspace write, use `spend-audit`.
+
 ## Workflow
 
 1. **Discover available connected tools first:**
-   - Discover published tools (`find_tools` in UI chat, `connected_tools_list` in MCP, or `cadence --org <org> platform connected-tools` in CLI) for `metaads` and `googleads`. Never assume connected tool slugs from memory without checking discovery.
+   - Use the surface-specific discovery in `spend-audit`'s `references/queries.md`. Do not assume tools or account connections are available, or bypass a refusal.
    - Also inspect currently pinned accounts via `app_call` (`ads-studio`, `records.list`, `{ table: "ad_accounts", limit: 100 }`).
 2. **Handle missing OAuth connections or unpinned ad accounts cleanly:**
    - If Meta Ads or Google Ads shows disconnected or returns an auth-required response, do **not** claim data was synced and do **not** fall back to starter demo data unless the owner explicitly asked for sample data.
@@ -21,7 +23,7 @@ Read [references/mapping.md](references/mapping.md) before mapping upstream plat
    - Preserve each account's `currency`, `timezone`, and Google MCC `login_customer_id` if present.
 4. **Upsert into Ads Studio storage atomically:**
    - Batch-write normalized `ad_accounts`, `ad_campaigns`, and a timestamped `audit_events` (`kind: "sync"`) entry using `app_call` (`records.batch` or idempotent `records.create` / `records.update` with `expected_revision`).
-   - Open or refresh Ads Studio via `canvas_open` when appropriate, and reply in the owner's language (`en` or `zh-TW` / `zh-HK` `廣告工作台`) with the exact accounts synced, campaign counts, and any disconnected platform gaps.
+   - Report what the workspace actually saved. If the host returns a staged record-write, report it as awaiting owner approval, not synced. Optionally show the saved snapshot via `canvas_open`; name exact accounts, campaign counts and gaps.
 
 ## Guardrails
 

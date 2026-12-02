@@ -16,8 +16,8 @@
     {
       "name": "client.js",
       "media_type": "text/javascript",
-      "size": 190574,
-      "sha256": "sha256:00186c560eb506b80c6398927f2189d782b445f91197583ce0d913c0a1dc8e32"
+      "size": 191687,
+      "sha256": "sha256:406e2dab1724e1271cc30d345d8309059c025073bea8510e1fa2e7b4e61cda1f"
     },
     {
       "name": "ads-studio.css",
@@ -27,7 +27,7 @@
     }
   ],
   "provenance": {
-    "source_digest": "sha256:88cab0eeff51f0dde9458bd22f0dc8d8c1809324d6b71f340a1045597892e31e",
+    "source_digest": "sha256:4d43a07b2e522f985301662cfc8854ad2f6050ed43def8bd605773bc57fb5a51",
     "sdk_digest": "sha256:fd65c974511e63b3996e9fa7e438fb4e39df5f508d11636116ef150fcc123e35",
     "toolchain_digest": "sha256:e21cfc8222db408abe6ba5a482520639d9cf4b96481c19aff4b4246af8a65e42"
   },
@@ -100,9 +100,7 @@
         "range": {
           "type": "enum",
           "values": [
-            "7d",
-            "30d",
-            "month"
+            "7d"
           ]
         },
         "platform": {
@@ -126,9 +124,7 @@
         "range": {
           "type": "enum",
           "values": [
-            "7d",
-            "30d",
-            "month"
+            "7d"
           ]
         },
         "platform": {
@@ -164,9 +160,7 @@
         "range": {
           "type": "enum",
           "values": [
-            "7d",
-            "30d",
-            "month"
+            "7d"
           ]
         },
         "platform": {
