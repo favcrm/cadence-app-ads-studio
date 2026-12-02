@@ -6,7 +6,7 @@ export const views = [
     label: { en: "Overview", "zh-TW": "總覽" },
     section: "overview",
     params: {
-      range: { type: "enum", values: ["7d", "30d", "month"] },
+      range: { type: "enum", values: ["7d"] },
       platform: { type: "enum", values: ["all", "meta", "google"] },
     },
   },
@@ -15,7 +15,7 @@ export const views = [
     label: { en: "Campaigns", "zh-TW": "廣告活動" },
     section: "campaigns",
     params: {
-      range: { type: "enum", values: ["7d", "30d", "month"] },
+      range: { type: "enum", values: ["7d"] },
       platform: { type: "enum", values: ["all", "meta", "google"] },
       status: { type: "enum", values: ["all", "ACTIVE", "PAUSED", "LIMITED"] },
       q: { type: "string" },
@@ -26,7 +26,7 @@ export const views = [
     label: { en: "Campaign audit", "zh-TW": "廣告活動稽核" },
     section: "campaigns",
     params: {
-      range: { type: "enum", values: ["7d", "30d", "month"] },
+      range: { type: "enum", values: ["7d"] },
       platform: { type: "enum", values: ["all", "meta", "google"] },
       status: { type: "enum", values: ["all", "ACTIVE", "PAUSED", "LIMITED"] },
       q: { type: "string" },

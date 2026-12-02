@@ -18,7 +18,7 @@ Exact tool slugs, required fields, unit rules, and host constraints are in `refe
    - Any newly created campaign (`meta_ads_create_campaign`, `google_ads_create_campaign`) must start in `PAUSED`.
 4. Discover the exact connected write tool for your surface:
    - **UI chat:** `find_tools` -> `use_tool` (renders a host `connected_effect` approval card directly in chat and Home).
-   - **MCP client:** `connected_tools_list` -> `connected_stage` (with a deterministic `idempotency_key`; awaits approval in Home).
-   - **CLI:** `cadence --org <org> platform connected-tools` -> `cadence --org <org> platform stage <tool> --connection <id> --input '{...}'`.
-   - **If unlinked or unqualified:** surface `connect:metaads` / `connect:googleads` (or ask the operator to publish/pin the tool), and state clearly that no live change was staged or applied.
-5. Check before claiming: never say a change is live until the owner approves the Cadence Home / chat card and a successful tool result returns. Optionally refresh synced snapshot rows afterward via `ads-sync`.
+   - **MCP client:** discover with `connected_tools_list` (in `execute` in code mode); stage with top-level `connected_stage` and a stable `idempotency_key`.
+   - **Hosted CLI:** use `platform connected-tools` and `platform stage` only if the current caller is authorized. A discovery or stage refusal means nothing was staged; report it, don't switch identity or guess a connection.
+   - **If unlinked or unqualified:** explain the missing account connection, pin or capability; don't create a local proposal as a substitute.
+5. Report the actual receipt and `action_id` if returned. `pending` means awaiting owner approval, not applied. If the result is ambiguous, verify provider state for that exact target before claiming success or retrying. Use `ads-sync` only if the owner also requests a workspace snapshot update.

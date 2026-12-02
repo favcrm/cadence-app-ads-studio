@@ -200,7 +200,7 @@ function CampaignDrawer({
             </div>
             <div className="ads-drawer-kpi">
               <span className="text-micro text-ink-500">{t("CPA")}</span>
-              <strong className={`num ${isCpaOutlier(c.cpa_minor) ? "ads-cpa-warn" : ""}`}>
+              <strong className={`num ${acct?.account_key === c.account_key && currency === "HKD" && isCpaOutlier(c.cpa_minor) ? "ads-cpa-warn" : ""}`}>
                 {fmtMoney(c.cpa_minor, currency)}
               </strong>
             </div>

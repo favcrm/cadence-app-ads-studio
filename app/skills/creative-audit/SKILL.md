@@ -22,7 +22,7 @@ Exact `creative_assets` fields, storage limits, and channel copy caps are in `re
    - Preserve exact prices, currencies (`HK$` / `US$`), minimum quantities, and eligibility terms from the owner's facts or approved Workspace source. Never invent discounts or add unverified "Free" claims.
    - Reject unverified superlatives ("best", "#1", "guaranteed", or unverified health/financial outcome claims) per `rubrics/ad-policy.md`.
    - Enforce Google RSA character budgets explicitly, noting both Unicode string length and Google Ads half-width count where wide CJK characters count as 2 (`H1`–`H3 <= 30`, `D1`–`D2 <= 90`).
-5. If the owner wants to inspect or run the interactive policy checker on screen, call `canvas_open` with `app: "ads-studio"` and `section: "creatives"`.
+5. To show saved asset pointers or the local copy checker, call `canvas_open` with `app: "ads-studio"` and `view: "creatives"`. Canvas does not register, upload or publish a creative.
 
 ## Rules that do not bend
 

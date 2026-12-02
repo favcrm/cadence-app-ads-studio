@@ -1,9 +1,7 @@
-import { Button, EmptyState, Select } from "@cadence/screen-ui";
+import { Button, EmptyState, Notice, Select } from "@cadence/screen-ui";
 import {
   STARTER_DAILY_PACING,
-  accountCurrency,
   computeChannelPacing,
-  isCpaOutlier,
   isStarterDataset,
   summarizeOverview,
   type AdAccountProfile,
@@ -24,9 +22,7 @@ export function OverviewTab({
   connectionsByPlatform,
   canWrite,
   seeding,
-  range,
   platformFilter,
-  onRangeChange,
   onPlatformChange,
   onSeedStarter,
   onAddAccount,
@@ -40,9 +36,7 @@ export function OverviewTab({
   connectionsByPlatform?: Partial<Record<Platform, ConnectedAssetsReply>>;
   canWrite: boolean;
   seeding: boolean;
-  range: string;
   platformFilter: "all" | Platform;
-  onRangeChange: (next: string) => void;
   onPlatformChange: (next: "all" | Platform) => void;
   onSeedStarter: () => void;
   onAddAccount: () => void;
@@ -148,18 +142,21 @@ export function OverviewTab({
     platformFilter === "all"
       ? campaigns
       : campaigns.filter((c) => c.profile.platform === platformFilter);
-  const summary = summarizeOverview(filtered.map((r) => r.profile));
-
-  const metaAccount = accounts.find((a) => a.profile.platform === "meta")?.profile;
-  const googleAccount = accounts.find((a) => a.profile.platform === "google")?.profile;
-  const displayCurrency =
-    platformFilter === "meta"
-      ? (metaAccount?.currency ?? accounts[0]?.profile.currency ?? "HKD")
-      : platformFilter === "google"
-        ? (googleAccount?.currency ?? accounts[0]?.profile.currency ?? "HKD")
-        : (accounts[0]?.profile.currency ?? "HKD");
-  const metaCurrency = metaAccount?.currency ?? displayCurrency;
-  const googleCurrency = googleAccount?.currency ?? displayCurrency;
+  const markedActive = filtered.filter(({ profile }) => profile.status === "ACTIVE");
+  const scopedAccounts =
+    platformFilter === "all"
+      ? accounts
+      : accounts.filter(({ profile }) => profile.platform === platformFilter);
+  const accountByKey = new Map(scopedAccounts.map(({ profile }) => [profile.account_key, profile]));
+  const displayCurrency = scopedAccounts[0]?.profile.currency;
+  const hasComparableCurrency =
+    Boolean(displayCurrency) &&
+    scopedAccounts.every(({ profile }) => profile.currency === displayCurrency) &&
+    filtered.every(({ profile }) => accountByKey.has(profile.account_key));
+  const summary =
+    displayCurrency && hasComparableCurrency && filtered.length > 0
+      ? summarizeOverview(filtered.map(({ profile }) => profile))
+      : undefined;
 
   const metaGuard = accounts
     .filter((a) => a.profile.platform === "meta")
@@ -175,22 +172,19 @@ export function OverviewTab({
         : metaGuard + googleGuard;
 
   const starterMode = isStarterDataset(campaigns);
-  const realPacing = computeChannelPacing(filtered, accounts);
+  const realPacing = summary ? computeChannelPacing(filtered, scopedAccounts) : [];
 
   return (
     <div style={{ display: "grid", gap: "20px" }}>
       <div className="ads-toolbar" role="region" aria-label="Overview filters">
-        <Select
-          aria-label="Date range"
-          size="sm"
-          value={range}
-          onChange={onRangeChange}
-          options={[
-            { value: "7d", label: t("Last 7 days") },
-            { value: "30d", label: t("Last 30 days") },
-            { value: "month", label: t("This month") },
-          ]}
-        />
+        <div className="ads-title-stack">
+          <h3 className="text-cardtitle" style={{ margin: 0 }}>
+            {t("Saved 7-day campaign snapshot")}
+          </h3>
+          <span className="text-secondary text-ink-500">
+            {t("Only loaded campaign records. Exact dates and last successful fetch are not recorded.")}
+          </span>
+        </div>
         <Select
           aria-label="Platform"
           size="sm"
@@ -204,6 +198,15 @@ export function OverviewTab({
         />
       </div>
 
+      {!summary && (
+        <Notice>
+          {filtered.length > 0
+            ? t("Totals and pacing are unavailable for mixed or unknown account currencies.")
+            : t("No saved campaigns for this filter.")}
+        </Notice>
+      )}
+
+      {summary && displayCurrency && (
       <div className="ads-kpi-grid">
         <article className="ads-card ads-kpi-card">
           <div>
@@ -215,12 +218,12 @@ export function OverviewTab({
           <div className="ads-kpi-sub">
             <span>
               <span className="ads-dot ads-dot-meta" />
-              Meta: <span className="num">{fmtMoney(summary.metaSpendMinor, metaCurrency)}</span>
+              Meta: <span className="num">{fmtMoney(summary.metaSpendMinor, displayCurrency)}</span>
             </span>
             <span>
               <span className="ads-dot ads-dot-google" />
               Google:{" "}
-              <span className="num">{fmtMoney(summary.googleSpendMinor, googleCurrency)}</span>
+              <span className="num">{fmtMoney(summary.googleSpendMinor, displayCurrency)}</span>
             </span>
           </div>
         </article>
@@ -290,8 +293,10 @@ export function OverviewTab({
           </div>
         </article>
       </div>
+      )}
 
-      <div className="ads-split-grid">
+      <div className={summary ? "ads-split-grid" : undefined}>
+        {summary && displayCurrency && (
         <article className="ads-card">
           <div className="ads-row-between">
             <h3 className="text-cardtitle" style={{ margin: 0 }}>
@@ -359,7 +364,6 @@ export function OverviewTab({
                 </div>
               ) : (
                 realPacing.map((row) => {
-                  const curr = row.platform === "meta" ? metaCurrency : googleCurrency;
                   const ratio =
                     row.guardrailMinor > 0
                       ? Math.min(100, Math.round((row.dailyBudgetMinor / row.guardrailMinor) * 100))
@@ -372,8 +376,8 @@ export function OverviewTab({
                           <strong>{row.platform === "meta" ? t("Meta Ads") : t("Google Ads")}</strong>
                         </span>
                         <span className="num text-ink-200">
-                          {fmtMoney(row.avgDailySpendMinor, curr)}/d avg ·{" "}
-                          {fmtMoney(row.dailyBudgetMinor, curr)} {t("active budget")}
+                          {fmtMoney(row.avgDailySpendMinor, displayCurrency)}/d avg ·{" "}
+                          {fmtMoney(row.dailyBudgetMinor, displayCurrency)} {t("active budget")}
                         </span>
                       </div>
                       <div
@@ -394,9 +398,9 @@ export function OverviewTab({
                         />
                       </div>
                       <div className="ads-row-between text-micro text-ink-400 num">
-                        <span>7d: {fmtMoney(row.spend7dMinor, curr)}</span>
+                        <span>7d: {fmtMoney(row.spend7dMinor, displayCurrency)}</span>
                         <span>
-                          {t("Daily guardrail:")} {fmtMoney(row.guardrailMinor, curr)} ({ratio}%)
+                          {t("Daily guardrail:")} {fmtMoney(row.guardrailMinor, displayCurrency)} ({ratio}%)
                         </span>
                       </div>
                     </div>
@@ -426,6 +430,7 @@ export function OverviewTab({
             </span>
           </div>
         </article>
+        )}
 
         <article className="ads-card">
           <div className="ads-row-between">
@@ -455,20 +460,20 @@ export function OverviewTab({
       <article className="ads-card">
         <div className="ads-row-between">
           <h3 className="text-cardtitle" style={{ margin: 0 }}>
-            {t("Active campaigns snapshot")}
+            {t("Campaigns marked active")}
           </h3>
           <Button size="sm" onClick={() => onGoSection("campaigns")}>
             {t("Campaigns")} →
           </Button>
         </div>
         <div style={{ display: "grid", gap: "8px" }}>
-          {filtered.length === 0 ? (
+          {markedActive.length === 0 ? (
             <div className="text-label text-ink-400">
-              {t("No campaigns synced yet. Ask the assistant to sync Meta Ads or Google Ads.")}
+              {t("No saved campaigns are marked active for this filter.")}
             </div>
           ) : (
-            filtered.slice(0, 4).map((row) => {
-              const curr = accountCurrency(accounts, row.profile.account_key);
+            markedActive.slice(0, 4).map((row) => {
+              const curr = accountByKey.get(row.profile.account_key)?.currency;
               return (
                 <div
                   key={row.id}
@@ -486,15 +491,11 @@ export function OverviewTab({
                     </button>
                     <div className="text-micro text-ink-500 num">
                       {row.profile.platform === "meta" ? t("Meta Ads") : t("Google Ads")} ·{" "}
-                      {fmtMoney(row.profile.spend_7d_minor, curr)}
+                      {curr ? fmtMoney(row.profile.spend_7d_minor, curr) : "—"}
                     </div>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                    <span
-                      className={`num text-label ${isCpaOutlier(row.profile.cpa_minor) ? "ads-cpa-warn" : ""}`}
-                    >
-                      {fmtMoney(row.profile.cpa_minor, curr)}
-                    </span>
+                    <span className="num text-label">{curr ? fmtMoney(row.profile.cpa_minor, curr) : "—"}</span>
                     <Button size="sm" onClick={() => onInspectCampaign(row.id)}>
                       {t("Inspect")}
                     </Button>
