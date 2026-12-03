@@ -24,6 +24,8 @@ const VIEW_PRESETS: Record<string, { section: SectionId; params: Record<string, 
     params: { range: "7d", platform: "meta", status: "LIMITED" },
   },
   investigation_blocked: { section: "overview", params: {} },
+  investigation_stale: { section: "overview", params: {} },
+  investigation_unknown: { section: "overview", params: {} },
   overview_range: {
     section: "overview",
     params: { range: "30d", platform: "google" },
@@ -220,6 +222,12 @@ function handleInvestigation(port: MessagePort, id: string, verb: unknown, args:
   investigationDialog.addEventListener("close", () => {
     if (port !== state.port || state.canvas || investigationDialog.returnValue !== "confirm") {
       return refuse("cancelled", "Cancelled. No investigation started.");
+    }
+    if (selView.value === "investigation_stale") {
+      return refuse("facts_changed", "That changed. Refresh before trying again.");
+    }
+    if (selView.value === "investigation_unknown") {
+      return refuse("uncertain", "The synthetic investigation outcome is uncertain.");
     }
     port.postMessage({
       v: 2, op: "slot-state", id, state: "done", data: {

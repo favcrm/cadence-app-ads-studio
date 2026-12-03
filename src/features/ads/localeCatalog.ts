@@ -337,6 +337,7 @@ export const zhHK: Record<string, string> = {
   "Investigation failed": "調查失敗",
   "Investigation queued": "調查已加入佇列",
   "Investigation receipts": "調查憑證",
+  "Investigation scope changed. Refresh before trying again.": "調查範圍已變更。請重新整理後再試。",
   "Investigation status is unknown. Check Workspace Chat before trying again.": "目前無法確認調查狀態。請先查看工作區聊天，再決定是否重試。",
   "List the evidence gaps and what would justify a later decision. Do not infer dates, zero results, or a reporting receipt.": "列出證據缺口，以及日後作決策所需的證據。不要推斷日期、零成效或報表憑證。",
   "Needs attention": "需要注意",

@@ -1,7 +1,7 @@
 ---
 app: ads-studio
 title: Ads Studio
-version: '0.8.0'
+version: '0.9.0'
 summary: Cross-channel Meta Ads and Google Ads console for spend guardrails, owner-approved live changes, and Workspace media pointers.
 needs:
   connections: []
@@ -34,6 +34,11 @@ listing:
       tagline: 統一檢視 Meta 與 Google 廣告支出並以負責人審批控管變更
       summary: 在同一工作區追蹤 Meta 與 Google 廣告活動、設定每日支出護欄、透過主頁審批控管預算與狀態調整，並管理工作區素材指標。
   changes:
+    - version: '0.9.0'
+      notes:
+        - Review a saved Meta campaign and request an owner-confirmed read-only specialist investigation when available
+        - Keep the saved-evidence investigation brief available as a manual fallback
+      keeps: Existing ad accounts, campaigns, historical proposals rows, creative pointers, and audit events stay intact
     - version: '0.8.0'
       notes:
         - Remove shadow Proposals tab so live spend and status changes approve once in Cadence Home

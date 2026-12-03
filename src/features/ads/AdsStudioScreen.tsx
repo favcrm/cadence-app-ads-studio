@@ -14,6 +14,7 @@ import { CampaignsTab } from "./CampaignsTab";
 import { CampaignWorkspace } from "./CampaignWorkspace";
 import { CreativesTab } from "./CreativesTab";
 import { DetailDrawer, type ActiveDrawer } from "./DetailDrawer";
+import { InvestigationProvider } from "./InvestigationAction";
 import { AdsLocaleProvider, useLocale } from "./locale";
 import { OverviewTab } from "./OverviewTab";
 import {
@@ -52,7 +53,7 @@ export default function AdsStudioScreen() {
   if (snapshot) locale.current = snapshot.presentationLocale;
   return (
     <AdsLocaleProvider locale={locale.current} canvas={canvas}>
-      <Mounted />
+      <InvestigationProvider><Mounted /></InvestigationProvider>
     </AdsLocaleProvider>
   );
 }
