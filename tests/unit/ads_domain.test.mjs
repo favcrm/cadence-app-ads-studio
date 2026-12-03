@@ -6,7 +6,6 @@ import {
   STARTER_SEED,
   assetCapStatus,
   checkRsaLimits,
-  computeChannelPacing,
   evaluateAdCopyPolicy,
   filterCampaigns,
   googleRsaHalfWidthLength,
@@ -14,7 +13,6 @@ import {
   isOverDailyGuardrail,
   isStarterDataset,
   parseYouTubeVideoId,
-  summarizeOverview,
   validateAccountInput,
   validateCreativePointer,
 } from "../../src/domain/ads.ts";
@@ -28,10 +26,11 @@ import {
   pickPreferredConnectedAsset,
 } from "../../src/features/ads/records.ts";
 import { CALL_FIELDS, cleanArgs } from "../../src/bridge/services.ts";
-import { fmtCompactMoney, fmtMoney, parseMajorToMinor } from "../../src/domain/money.ts";
+import { fmtMoney, parseMajorToMinor } from "../../src/domain/money.ts";
+import { linkedCampaignAccount, savedInvestigationScope } from "../../src/domain/campaignEvidence.ts";
 
 describe("money formatting and parsing", () => {
-  test("formats multi-currency minor units and compact figures accurately", () => {
+  test("formats minor units in the supplied currency", () => {
     expect(fmtMoney(1842050, "HKD")).toBe("HK$18,420.50");
     expect(fmtMoney(125000, "USD")).toBe("US$1250.00".replace("1250", "1,250"));
     expect(fmtMoney(1250, "EUR")).toBe("€12.50");
@@ -39,9 +38,6 @@ describe("money formatting and parsing", () => {
     expect(fmtMoney(1000, "SGD")).toBe("SGD 10.00");
     expect(fmtMoney(-25000, "HKD")).toBe("-HK$250.00");
     expect(fmtMoney(null, "USD")).toBe("—");
-    expect(fmtCompactMoney(250000, "HKD")).toBe("HK$2.5k");
-    expect(fmtCompactMoney(120000, "USD")).toBe("US$1.2k");
-    expect(fmtCompactMoney(80000, "HKD")).toBe("HK$800");
   });
 
   test("parses user-entered major currency safely to integer minor units", () => {
@@ -53,14 +49,30 @@ describe("money formatting and parsing", () => {
   });
 });
 
-describe("ads domain guardrails and split reporting", () => {
-  test("summarizeOverview keeps Google conversions and Meta action types strictly separate", () => {
-    const summary = summarizeOverview(STARTER_SEED.campaigns);
-    expect(summary.totalSpendMinor).toBe(1842050);
-    expect(summary.googleConversions).toBe(110);
-    expect(summary.metaPurchases).toBe(68);
-    expect(summary.metaLeads).toBe(41);
-    expect(summary.trackedCount).toBe(6);
+describe("campaign evidence and guardrails", () => {
+  test("a saved brief pins the matching campaign and account without implying a live report", () => {
+    const campaign = { id: "camp-1", revision: 7, profile: STARTER_SEED.campaigns[0] };
+    const account = { id: "acct-right", revision: 3, profile: { ...STARTER_SEED.accounts[0], currency: "USD" } };
+    const otherPlatform = { id: "acct-wrong", revision: 1, profile: { ...account.profile, platform: "google", currency: "JPY" } };
+    const scope = savedInvestigationScope(campaign, linkedCampaignAccount(campaign.profile, [otherPlatform, account]), "7d");
+    expect(scope).toMatchObject({
+      source: "ads-studio/saved-campaign",
+      level: "campaign",
+      platform: "meta",
+      campaign: { record_id: "camp-1", revision: 7 },
+      account: { record_id: "acct-right", revision: 3 },
+      currency: "USD",
+      dates: null,
+      comparison: null,
+      report_receipt: null,
+      coverage: { ads: "unavailable", crm_linked_enquiries: "unavailable" },
+    });
+    expect(scope?.metric_definition).toContain("not CRM-verified enquiries or WhatsApp-only outcomes");
+    expect(savedInvestigationScope(campaign, otherPlatform, "7d")).toBeNull();
+    expect(savedInvestigationScope(campaign, undefined, "7d")).toBeNull();
+    for (const range of ["3d", "30d", "month", "unknown"]) {
+      expect(savedInvestigationScope(campaign, account, range)).toBeNull();
+    }
   });
 
   test("CPA outliers and daily guardrails compare integer minor units", () => {
@@ -283,44 +295,14 @@ describe("ads domain guardrails and split reporting", () => {
     }
   });
 
-  test("computeChannelPacing and isStarterDataset separate live workspaces from starter seed", () => {
-    expect(isStarterDataset([])).toBe(false);
-    expect(
-      isStarterDataset(STARTER_SEED.campaigns.map((c, i) => ({ id: `${i}`, revision: 1, profile: c }))),
-    ).toBe(true);
-
-    const liveAcct = {
-      id: "acct-live",
+  test("recognizes seeded sample records without labeling imported records as samples", () => {
+    const profile = STARTER_SEED.campaigns[0];
+    expect(isStarterDataset([{ id: "camp-example", revision: 1, profile }])).toBe(true);
+    expect(isStarterDataset([{
+      id: "camp-imported",
       revision: 1,
-      profile: {
-        ...STARTER_SEED.accounts[1],
-        account_key: "google_live_1",
-        currency: "USD",
-        daily_guardrail_minor: 300000,
-      },
-    };
-    const liveCamp = {
-      id: "camp-live",
-      revision: 1,
-      profile: {
-        ...STARTER_SEED.campaigns[3],
-        campaign_key: "cmp_live_901",
-        account_key: "google_live_1",
-        status: "ACTIVE",
-        daily_budget_minor: 100000,
-        spend_7d_minor: 700000,
-      },
-    };
-    expect(isStarterDataset([liveCamp])).toBe(false);
-    expect(computeChannelPacing([liveCamp], [liveAcct])).toEqual([
-      {
-        platform: "google",
-        avgDailySpendMinor: 100000,
-        dailyBudgetMinor: 100000,
-        guardrailMinor: 300000,
-        spend7dMinor: 700000,
-      },
-    ]);
+      profile: { ...profile, campaign_key: "cmp_imported" },
+    }])).toBe(false);
   });
 
   test("Composio OAuth connected asset helpers normalize IDs, pick pinned non-duplicate accounts, and parse replies", () => {

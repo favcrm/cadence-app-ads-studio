@@ -6,7 +6,9 @@ import type {
   AuditEventProfile,
   StoredRecord,
 } from "../../domain/ads";
+import { isSavedWindow, linkedCampaignAccount, savedInvestigationScope } from "../../domain/campaignEvidence";
 import { fmtMoney } from "../../domain/money";
+import { InvestigationBrief } from "./InvestigationBrief";
 import { useLocale } from "./locale";
 import { campaignStatusLabel, StatusPill, statusTone } from "./StatusPill";
 
@@ -15,6 +17,9 @@ export function CampaignWorkspace({
   accounts,
   auditEvents,
   range,
+  briefOpen,
+  onPrepareBrief,
+  onCloseBrief,
   onShowSaved,
   onBack,
 }: {
@@ -22,6 +27,9 @@ export function CampaignWorkspace({
   accounts: readonly StoredRecord<AdAccountProfile>[];
   auditEvents: readonly StoredRecord<AuditEventProfile>[];
   range: string | undefined;
+  briefOpen: boolean;
+  onPrepareBrief: () => void;
+  onCloseBrief: () => void;
   onShowSaved: () => void;
   onBack: () => void;
 }) {
@@ -30,18 +38,18 @@ export function CampaignWorkspace({
   const recordId = campaign?.id;
 
   const c = campaign?.profile;
-  const account = c && accounts.find(
-    (a) => a.profile.account_key === c.account_key && a.profile.platform === c.platform,
-  )?.profile;
+  const accountRecord = c && linkedCampaignAccount(c, accounts);
+  const account = accountRecord?.profile;
   const currency = account?.currency;
   const money = (minor: number | null) => currency ? fmtMoney(minor, currency) : "—";
-  const savedRange = range === undefined || range === "7d";
+  const savedRange = isSavedWindow(range);
 
   useEffect(() => {
+    if (briefOpen) return;
     const heading = title.current;
     heading?.ownerDocument.scrollingElement?.scrollTo({ top: 0 });
     heading?.focus({ preventScroll: true });
-  }, [recordId, savedRange]);
+  }, [recordId, savedRange, briefOpen]);
 
   return (
     <div className="ads-campaign-workspace">
@@ -68,6 +76,18 @@ export function CampaignWorkspace({
             { key: "objective", term: t("Objective"), value: c.objective },
             { key: "budget", term: t("Budget/d"), value: <span className="num">{money(c.daily_budget_minor)}</span> },
           ]} />
+          {briefOpen ? (
+            <InvestigationBrief
+              key={recordId}
+              scope={campaign ? savedInvestigationScope(campaign, accountRecord, range) : null}
+              onClose={onCloseBrief}
+            />
+          ) : savedRange && account ? (
+            <div className="ads-toolbar">
+              <Button size="sm" onClick={onPrepareBrief}>{t("Prepare investigation")}</Button>
+              <span className="text-label text-ink-400">{t("Saved-evidence brief only")}</span>
+            </div>
+          ) : null}
           <section className="ads-inset" aria-labelledby="campaign-performance">
             <h4 id="campaign-performance" className="text-cardtitle" style={{ margin: 0 }}>
               {t("Saved seven-day campaign snapshot")}

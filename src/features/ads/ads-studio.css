@@ -89,14 +89,6 @@
   background: var(--color-ok);
 }
 
-/* KPI Grid — borderless .card per CAD-2537, container-responsive */
-.ads-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  align-items: stretch;
-}
-
 .ads-card {
   background: var(--color-ink-850);
   border-radius: 0.5rem;
@@ -111,153 +103,80 @@
   background: var(--color-ink-800);
 }
 
-.ads-kpi-card {
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.ads-kpi-label {
-  font-size: var(--text-label);
-  color: var(--color-ink-500);
-}
-
-.ads-kpi-value {
-  font-size: 1.45rem;
-  font-weight: 600;
-  color: var(--color-ink-100);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.ads-kpi-sub {
-  font-size: var(--text-micro);
-  color: var(--color-ink-400);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-
-.ads-split-list {
+.ads-decision-overview {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
 
-.ads-split-row {
+.ads-decision-overview :where(h3, h4, p),
+.ads-investigation :where(h4, p) {
+  margin: 0;
+}
+
+.ads-decision-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ads-report-gap {
+  border-inline-start: 2px solid var(--color-warn);
+}
+
+.ads-coverage-list {
+  margin: 0;
+  font-size: var(--text-label);
+}
+
+.ads-coverage-list > div,
+.ads-review-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  font-size: var(--text-secondary);
-  color: var(--color-ink-200);
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--color-ink-700);
 }
 
-.ads-split-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: stretch;
-}
-
-/* 7-day pacing chart with Y-axis + guardrail reference */
-.ads-chart-shell {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-  flex: 1;
-  min-height: 162px;
-  padding-top: 6px;
-}
-
-.ads-chart-yaxis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  height: 118px;
-  font: 400 var(--text-micro)/1 var(--font-mono);
-  color: var(--color-ink-500);
-  text-align: right;
-}
-
-.ads-chart-plot {
-  position: relative;
-  height: 140px;
-}
-
-.ads-guide-top {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  border-top: 1px dashed color-mix(in srgb, var(--color-warn) 58%, transparent);
-  pointer-events: none;
-}
-
-.ads-guide-mid {
-  position: absolute;
-  top: 59px;
-  left: 0;
-  right: 0;
-  border-top: 1px solid color-mix(in srgb, var(--color-ink-700) 65%, transparent);
-  pointer-events: none;
-}
-
-.ads-bars {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
-  height: 140px;
-}
-
-.ads-bar-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  height: 100%;
-}
-
-.ads-bar-stack {
-  width: 100%;
-  max-width: 34px;
-  height: 118px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 2px;
-  border-bottom: 1px solid var(--color-ink-700);
-  padding-bottom: 1px;
-}
-
-.ads-bar-total {
-  font: 500 10px/1 var(--font-mono);
+.ads-coverage-list dd {
+  margin: 0;
   color: var(--color-ink-400);
-  margin-bottom: 3px;
-  white-space: nowrap;
 }
 
-.ads-bar-google {
-  width: 100%;
-  background: var(--color-ok);
-  border-radius: 2px 2px 0 0;
-  opacity: 0.88;
-  min-height: 2px;
+.ads-review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.ads-bar-meta {
-  width: 100%;
-  background: var(--color-info);
-  border-radius: 0 0 2px 2px;
-  opacity: 0.88;
-  min-height: 2px;
+.ads-review-row {
+  align-items: center;
+  padding-block: 10px;
 }
 
-.ads-bar-day {
-  font: 500 var(--text-micro)/1 var(--font-mono);
-  color: var(--color-ink-500);
+.ads-review-row > .ads-title-stack {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+
+.ads-review-name {
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.ads-investigation {
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.ads-investigation-text {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  font-size: var(--text-label);
 }
 
 .ads-audit-list {
@@ -805,10 +724,7 @@
 }
 
 @container (max-width: 860px) {
-  .ads-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ads-split-grid,
+  .ads-decision-grid,
   .ads-creative-grid {
     grid-template-columns: 1fr;
   }
@@ -819,7 +735,6 @@
 }
 
 @container (max-width: 520px) {
-  .ads-kpi-grid,
   .ads-asset-grid,
   .ads-campaign-kpis {
     grid-template-columns: 1fr;

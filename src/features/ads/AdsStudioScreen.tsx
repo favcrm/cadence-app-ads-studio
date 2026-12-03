@@ -7,6 +7,7 @@ import {
   type CampaignStatus,
   type Platform,
 } from "../../domain/ads";
+import { isSavedWindow } from "../../domain/campaignEvidence";
 import { AccountsTab } from "./AccountsTab";
 import { CampaignsTab } from "./CampaignsTab";
 import { CampaignWorkspace } from "./CampaignWorkspace";
@@ -65,7 +66,6 @@ function Mounted() {
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [busySeed, setBusySeed] = useState(false);
 
-  const [range, setRange] = useState("7d");
   const [platformFilter, setPlatformFilter] = useState<"all" | Platform>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | CampaignStatus>("all");
   const [search, setSearch] = useState("");
@@ -105,7 +105,6 @@ function Mounted() {
   useEffect(() => {
     const params = snapshot?.route.params;
     if (!params) return;
-    if (params.range && ["7d", "30d", "month"].includes(params.range)) setRange(params.range);
     if (params.platform && ["all", "meta", "google"].includes(params.platform)) {
       setPlatformFilter(params.platform as "all" | Platform);
     }
@@ -255,19 +254,25 @@ function Mounted() {
     actions.includes("records.batch");
   const canConnect = !canvas && actions.includes("connections.connect");
 
-  const activeParams = Object.entries(route.params ?? {});
+  const requestedRange = route.params?.range;
+  const activeParams = Object.entries(route.params ?? {}).filter(([key]) => key !== "investigation");
   const campaignTarget = route.record_id || route.params?.id?.trim();
   const selectedCampaign = route.section === "campaigns" && campaignTarget
     ? data?.campaigns.find((row) => row.id === campaignTarget) ??
       (!route.record_id ? data?.campaigns.find((row) => row.profile.campaign_key === campaignTarget) : undefined)
     : undefined;
-  const openCampaign = (id: string | null, requestedRange?: string) => {
+  const navigateReview = (
+    section: "overview" | "campaigns" | "accounts",
+    id: string | null = null,
+    mode?: "saved" | "brief",
+  ) => {
     const params = { ...route.params };
     delete params.id;
-    if (requestedRange) params.range = requestedRange;
-    else if (route.section === "overview" && range !== "7d") params.range ??= range;
+    delete params.investigation;
+    if (mode === "saved") params.range = "7d";
+    if (mode === "brief") params.investigation = "brief";
     setCampaignRouteError(false);
-    void patchRoute({ section: "campaigns", view: "list", record_id: id, params })
+    void patchRoute({ section, view: "list", record_id: id, params })
       .catch(() => setCampaignRouteError(true));
   };
 
@@ -297,7 +302,7 @@ function Mounted() {
         </div>
       )}
       {campaignRouteError && (
-        <ErrorNotice>{t("Could not change the campaign view.")}</ErrorNotice>
+        <ErrorNotice>{t("Could not change the reporting view.")}</ErrorNotice>
       )}
 
       {loadErr ? (
@@ -314,10 +319,13 @@ function Mounted() {
               connectionsByPlatform={connectionsByPlatform}
               canWrite={canWrite}
               seeding={busySeed}
-              range={range}
+              requestedRange={requestedRange}
               platformFilter={platformFilter}
-              onRangeChange={setRange}
-              onPlatformChange={setPlatformFilter}
+              onPlatformChange={(platform) => {
+                setCampaignRouteError(false);
+                void patchRoute({ params: { ...route.params, platform }, replace: true })
+                  .catch(() => setCampaignRouteError(true));
+              }}
               onSeedStarter={async () => {
                 setBusySeed(true);
                 try {
@@ -334,8 +342,10 @@ function Mounted() {
                 setConnectNotice(null);
                 void patchRoute({ section: "accounts", view: "list", record_id: null });
               }}
-              onGoSection={(section) => void patchRoute({ section, view: "list", record_id: null })}
-              onInspectCampaign={(id) => openCampaign(id)}
+              onGoSection={(section) => navigateReview(section)}
+              onOpenCampaign={(id) => navigateReview("campaigns", id)}
+              onPrepareInvestigation={(id) => navigateReview("campaigns", id, "brief")}
+              onShowSaved={() => navigateReview("overview", null, "saved")}
             />
           )}
 
@@ -344,13 +354,23 @@ function Mounted() {
               campaign={selectedCampaign}
               accounts={data.accounts}
               auditEvents={data.auditEvents}
-              range={route.params?.range}
-              onShowSaved={() => selectedCampaign && openCampaign(selectedCampaign.id, "7d")}
-              onBack={() => openCampaign(null)}
+              range={requestedRange}
+              briefOpen={route.params?.investigation === "brief"}
+              onShowSaved={() => navigateReview("campaigns", selectedCampaign?.id, "saved")}
+              onPrepareBrief={() => navigateReview("campaigns", selectedCampaign?.id, "brief")}
+              onCloseBrief={() => navigateReview("campaigns", selectedCampaign?.id)}
+              onBack={() => navigateReview("campaigns")}
             />
           )}
 
-          {route.section === "campaigns" && !campaignTarget && (
+          {route.section === "campaigns" && !campaignTarget && !isSavedWindow(requestedRange) && (
+            <div className="ads-inset">
+              <p>{t("The requested range is unavailable in the saved snapshot.")}</p>
+              <div><Button size="sm" onClick={() => navigateReview("campaigns", null, "saved")}>{t("Show saved 7-day data")}</Button></div>
+            </div>
+          )}
+
+          {route.section === "campaigns" && !campaignTarget && isSavedWindow(requestedRange) && (
             <CampaignsTab
               campaigns={data.campaigns}
               accounts={data.accounts}
@@ -365,7 +385,7 @@ function Mounted() {
                 setPlatformFilter("all");
                 setStatusFilter("all");
               }}
-              onInspectCampaign={(id) => openCampaign(id)}
+              onInspectCampaign={(id) => navigateReview("campaigns", id)}
             />
           )}
 

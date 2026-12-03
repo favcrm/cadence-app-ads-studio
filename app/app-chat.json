@@ -20,7 +20,14 @@
         "Adjust a daily budget inside the account guardrail"
       ],
       "record": {
-        "label": "Campaign"
+        "label": "Campaign",
+        "prompts": ["Review the saved brief I paste next. Wait for it and make no changes."],
+        "i18n": {
+          "zh-TW": {
+            "label": "廣告活動",
+            "prompts": ["請等待我貼上已儲存證據的簡報，再作唯讀審查。不要執行任何變更。"]
+          }
+        }
       }
     },
     {

@@ -9,6 +9,8 @@ Use this skill when the owner asks about current spend, 7-day pacing versus dail
 
 Exact table names, live connected read tools, pagination patterns, and canvas opening rules are in `references/queries.md`.
 
+An Ads Studio saved-evidence investigation brief is not a live report or permission to run tooling. Inspect only the named records after confirming both revisions; do not invent dates, assume a missing report is zero, fetch live data, sync, propose, stage, or write. If a read-only specialist handoff is requested and its scoped read-only mode is unavailable, stop and explain the gap. Report what evidence would permit a reliable decision instead.
+
 ## Procedure
 
 1. Read `ad_accounts` (default table) via `records.list` (`limit: 100`, paging `next_cursor` until `null`) to obtain each account's `account_key`, `platform`, `currency`, `status`, and `daily_guardrail_minor`. If `ad_accounts` or `ad_campaigns` is empty, or if the owner wants fresh metrics, hand off to `ads-sync`.
