@@ -2,6 +2,7 @@ import { Button, ErrorNotice, Loading } from "@cadence/screen-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { patchRoute } from "../../bridge/route";
 import { scopeError, useCanvasReadOnly, useScope } from "../../bridge/scope";
+import { ADS_INVESTIGATION_SLOT } from "../../bridge/services";
 import {
   validateAccountInput,
   type CampaignStatus,
@@ -253,6 +254,7 @@ function Mounted() {
     actions.includes("records.update") &&
     actions.includes("records.batch");
   const canConnect = !canvas && actions.includes("connections.connect");
+  const investigationScope = !canvas && actions.includes(ADS_INVESTIGATION_SLOT) ? scope : undefined;
 
   const requestedRange = route.params?.range;
   const activeParams = Object.entries(route.params ?? {}).filter(([key]) => key !== "investigation");
@@ -319,6 +321,7 @@ function Mounted() {
               connectionsByPlatform={connectionsByPlatform}
               canWrite={canWrite}
               seeding={busySeed}
+              investigationScope={investigationScope}
               requestedRange={requestedRange}
               platformFilter={platformFilter}
               onPlatformChange={(platform) => {
@@ -355,6 +358,7 @@ function Mounted() {
               accounts={data.accounts}
               auditEvents={data.auditEvents}
               range={requestedRange}
+              investigationScope={investigationScope}
               briefOpen={route.params?.investigation === "brief"}
               onShowSaved={() => navigateReview("campaigns", selectedCampaign?.id, "saved")}
               onPrepareBrief={() => navigateReview("campaigns", selectedCampaign?.id, "brief")}

@@ -6,7 +6,7 @@ import {
   type ScreenLeaveHandle,
 } from "@cadence/app-kit";
 import { bindBridgeScope, type DisplayScope } from "./scope";
-import { CALL_FIELDS, OPERATIONS, SECTIONS, WRITES, requestBudget, type Section } from "./services";
+import { ADS_INVESTIGATION_SLOT, CALL_FIELDS, OPERATIONS, SECTIONS, SLOT_FIELDS, WRITES, requestBudget, type Section } from "./services";
 
 export const CONNECTION_LOST_TEXT =
   "The connection to the workspace was lost. Reload the page to continue.";
@@ -27,7 +27,9 @@ function createAdsBridge(): AdsBridge {
     canvas: true,
     routeParams: true,
     calls: CALL_FIELDS,
+    slots: SLOT_FIELDS,
     argBytes: Object.fromEntries(OPERATIONS.map((verb) => [verb, requestBudget(verb)])),
+    singleFlight: [ADS_INVESTIGATION_SLOT],
     writeVerbs: WRITES,
     route: { sections: SECTIONS, defaultSection: "overview", views: ["list", "new"] },
     observations: ["records.list", "records.show"],

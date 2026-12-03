@@ -19,6 +19,7 @@ describe("ads-studio built screen bundle contract", () => {
     expect(decl.host_contract).toBe("screen-records.v1");
     expect(decl.entry).toBe("client.js");
     expect(decl.startup).toEqual(["runtime.js", "client.js"]);
+    expect(decl.may).toEqual(["records.call", "records.slot"]);
     expect(decl.operations).toEqual([
       "records.list",
       "records.show",
@@ -28,6 +29,7 @@ describe("ads-studio built screen bundle contract", () => {
       "connections.assets",
       "connections.connect",
       "connections.ads.campaigns",
+      "ads.investigation.start",
     ]);
     expect(decl.views).toEqual(views);
     expect(decl.views.map((v) => v.id)).toEqual([

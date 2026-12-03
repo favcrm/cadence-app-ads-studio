@@ -16,24 +16,25 @@
     {
       "name": "client.js",
       "media_type": "text/javascript",
-      "size": 195298,
-      "sha256": "sha256:533957a966966768de6c74a631ae6707d2e144df6cf567819f97dad9d37a1614"
+      "size": 198242,
+      "sha256": "sha256:13b0d285057d4cad21ff038e3cc5765bdab0d0adcad8ee008035e6f109f36c81"
     },
     {
       "name": "ads-studio.css",
       "media_type": "text/css",
-      "size": 34698,
-      "sha256": "sha256:0063ace759e31b995ea7c653090ba20a87fd718dc8453427576f408e13b6ef33"
+      "size": 34770,
+      "sha256": "sha256:a36525eda8084810b56b7966734c504941420c3fc7d36d96392f477650780ed9"
     }
   ],
   "provenance": {
-    "source_digest": "sha256:86a335f956c13c10bd95f3ea7445e99df9e06a683cd20cee31283d75ebd4ceb0",
+    "source_digest": "sha256:4cd537da0a2cc30abe68c6e444a6ef1897a02baf77a773f450a8d8ac460eb16a",
     "sdk_digest": "sha256:fd65c974511e63b3996e9fa7e438fb4e39df5f508d11636116ef150fcc123e35",
     "toolchain_digest": "sha256:e21cfc8222db408abe6ba5a482520639d9cf4b96481c19aff4b4246af8a65e42"
   },
   "host_contract": "screen-records.v1",
   "may": [
-    "records.call"
+    "records.call",
+    "records.slot"
   ],
   "tools": {},
   "operations": [
@@ -44,7 +45,8 @@
     "records.batch",
     "connections.assets",
     "connections.connect",
-    "connections.ads.campaigns"
+    "connections.ads.campaigns",
+    "ads.investigation.start"
   ],
   "navigation": {
     "section_query": "ads",

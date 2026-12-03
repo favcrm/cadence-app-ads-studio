@@ -1,4 +1,5 @@
 import { Button, EmptyState, Select } from "@cadence/screen-ui";
+import type { DisplayScope } from "../../bridge/scope";
 import {
   isStarterDataset,
   type AdAccountProfile,
@@ -8,6 +9,7 @@ import {
   type StoredRecord,
 } from "../../domain/ads";
 import { isSavedWindow, linkedCampaignAccount } from "../../domain/campaignEvidence";
+import { InvestigationAction } from "./InvestigationAction";
 import { useLocale } from "./locale";
 import type { ConnectedAssetsReply } from "./records";
 import { campaignStatusLabel, StatusPill, statusTone } from "./StatusPill";
@@ -21,6 +23,7 @@ export function OverviewTab({
   connectionsByPlatform,
   canWrite,
   seeding,
+  investigationScope,
   requestedRange,
   platformFilter,
   onPlatformChange,
@@ -38,6 +41,7 @@ export function OverviewTab({
   connectionsByPlatform: Partial<Record<Platform, ConnectedAssetsReply>>;
   canWrite: boolean;
   seeding: boolean;
+  investigationScope?: DisplayScope | undefined;
   requestedRange: string | undefined;
   platformFilter: "all" | Platform;
   onPlatformChange: (next: "all" | Platform) => void;
@@ -160,7 +164,11 @@ export function OverviewTab({
                     </div>
                     <div className="ads-toolbar">
                       <Button size="sm" onClick={() => onOpenCampaign(row.id)}>{t("Open evidence")}</Button>
-                      {account && <Button size="sm" onClick={() => onPrepareInvestigation(row.id)}>{t("Prepare investigation")}</Button>}
+                      {account && (c.platform === "meta" && investigationScope ? (
+                        <InvestigationAction scope={investigationScope} campaignId={row.id} />
+                      ) : (
+                        <Button size="sm" onClick={() => onPrepareInvestigation(row.id)}>{t("Prepare investigation")}</Button>
+                      ))}
                     </div>
                   </li>
                 );

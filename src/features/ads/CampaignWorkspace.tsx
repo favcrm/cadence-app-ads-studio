@@ -1,5 +1,6 @@
 import { Button, DataTable, Detail, EmptyState } from "@cadence/screen-ui";
 import { useEffect, useRef } from "react";
+import type { DisplayScope } from "../../bridge/scope";
 import type {
   AdAccountProfile,
   AdCampaignProfile,
@@ -8,6 +9,7 @@ import type {
 } from "../../domain/ads";
 import { isSavedWindow, linkedCampaignAccount, savedInvestigationScope } from "../../domain/campaignEvidence";
 import { fmtMoney } from "../../domain/money";
+import { InvestigationAction } from "./InvestigationAction";
 import { InvestigationBrief } from "./InvestigationBrief";
 import { useLocale } from "./locale";
 import { campaignStatusLabel, StatusPill, statusTone } from "./StatusPill";
@@ -17,6 +19,7 @@ export function CampaignWorkspace({
   accounts,
   auditEvents,
   range,
+  investigationScope,
   briefOpen,
   onPrepareBrief,
   onCloseBrief,
@@ -27,6 +30,7 @@ export function CampaignWorkspace({
   accounts: readonly StoredRecord<AdAccountProfile>[];
   auditEvents: readonly StoredRecord<AuditEventProfile>[];
   range: string | undefined;
+  investigationScope?: DisplayScope | undefined;
   briefOpen: boolean;
   onPrepareBrief: () => void;
   onCloseBrief: () => void;
@@ -82,6 +86,8 @@ export function CampaignWorkspace({
               scope={campaign ? savedInvestigationScope(campaign, accountRecord, range) : null}
               onClose={onCloseBrief}
             />
+          ) : savedRange && account && recordId && c.platform === "meta" && investigationScope ? (
+            <InvestigationAction key={recordId} scope={investigationScope} campaignId={recordId} />
           ) : savedRange && account ? (
             <div className="ads-toolbar">
               <Button size="sm" onClick={onPrepareBrief}>{t("Prepare investigation")}</Button>

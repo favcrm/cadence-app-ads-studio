@@ -63,7 +63,7 @@ if (
   fail("Ads Studio screen contract mismatch");
 }
 if (
-  JSON.stringify(decl.may) !== JSON.stringify(["records.call"]) ||
+  JSON.stringify(decl.may) !== JSON.stringify(["records.call", "records.slot"]) ||
   Object.keys(decl.tools ?? {}).length ||
   !decl.tools ||
   Array.isArray(decl.tools) ||

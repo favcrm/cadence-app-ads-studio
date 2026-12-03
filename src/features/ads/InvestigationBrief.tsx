@@ -17,7 +17,7 @@ export function InvestigationBrief({ scope, onClose }: {
   return (
     <section className="ads-inset ads-investigation" aria-labelledby="ads-investigation-title">
       <header className="ads-row-between">
-        <h4 id="ads-investigation-title" className="text-cardtitle" ref={heading} tabIndex={-1}>{t("Investigate with agent")}</h4>
+        <h4 id="ads-investigation-title" className="text-cardtitle" ref={heading} tabIndex={-1}>{t("Saved-evidence brief")}</h4>
         <Button size="sm" onClick={onClose}>{t("Close")}</Button>
       </header>
       <div><StatusPill tone="warn">{t("No agent started")}</StatusPill></div>
