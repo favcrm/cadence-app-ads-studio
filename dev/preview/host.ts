@@ -50,6 +50,7 @@ const state = {
   nonce: randomNonce(),
   generation: 1,
   section: "overview" as SectionId,
+  recordId: null as string | null,
   params: {} as Record<string, string>,
   canvas: false,
   theme: "dark" as "dark" | "light",
@@ -57,6 +58,33 @@ const state = {
   port: null as MessagePort | null,
   ready: false,
 };
+
+// Mirror the host's `ads`, `record` and `p.*` URL contract in the synthetic rig.
+function readRoute(): void {
+  const query = new URLSearchParams(window.location.search);
+  state.section = SECTIONS.find(({ id }) => id === query.get("ads"))?.id ?? "overview";
+  state.recordId = query.get("record");
+  state.params = Object.fromEntries(
+    [...query].filter(([key]) => key.startsWith("p.")).map(([key, value]) => [key.slice(2), value]),
+  );
+}
+
+function writeRoute(replace = false): void {
+  if (state.canvas) return;
+  const url = new URL(window.location.href);
+  if (state.section === "overview") url.searchParams.delete("ads");
+  else url.searchParams.set("ads", state.section);
+  if (state.recordId === null) url.searchParams.delete("record");
+  else url.searchParams.set("record", state.recordId);
+  for (const key of [...url.searchParams.keys()]) {
+    if (key.startsWith("p.")) url.searchParams.delete(key);
+  }
+  for (const [key, value] of Object.entries(state.params)) url.searchParams.set(`p.${key}`, value);
+  if (url.href !== window.location.href) {
+    if (replace) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
+  }
+}
 
 const frame = document.getElementById("ads-frame") as HTMLIFrameElement;
 const frameWrap = document.getElementById("pv-frame-wrap")!;
@@ -100,6 +128,9 @@ function renderChrome(): void {
     btn.setAttribute("aria-selected", String(state.section === sec.id));
     btn.addEventListener("click", () => {
       state.section = sec.id;
+      state.recordId = null;
+      delete state.params.id;
+      writeRoute();
       pushScreen();
       renderChrome();
     });
@@ -143,7 +174,7 @@ function pushScreen(): void {
     route: {
       section: state.section,
       view: "list",
-      record_id: null,
+      record_id: state.recordId,
       segment_id: null,
       params: { ...state.params },
     },
@@ -172,9 +203,13 @@ function handleCall(id: string, verb: string, args: Record<string, unknown>): vo
     if (typeof args.section === "string" && SECTIONS.some((s) => s.id === args.section)) {
       state.section = args.section as SectionId;
     }
+    if (typeof args.record_id === "string" || args.record_id === null) {
+      state.recordId = args.record_id;
+    }
     if (args.params && typeof args.params === "object" && !Array.isArray(args.params)) {
       state.params = { ...(args.params as Record<string, string>) };
     }
+    writeRoute(args.replace === true);
     okReply(id, {});
     pushScreen();
     renderChrome();
@@ -492,7 +527,9 @@ selView.addEventListener("change", () => {
   googleFailOnce = selView.value === "partial_retry";
   const preset = VIEW_PRESETS[selView.value] ?? VIEW_PRESETS.default;
   state.section = preset.section;
+  state.recordId = null;
   state.params = { ...preset.params };
+  writeRoute();
   pushScreen();
   renderChrome();
 });
@@ -515,10 +552,18 @@ btnLocale.addEventListener("click", () => {
 btnReset.addEventListener("click", () => {
   for (const rows of TABLES.values()) rows.length = 0;
   state.section = "overview";
+  state.recordId = null;
   state.params = {};
+  writeRoute(true);
   selView.value = "default";
   mountFrame();
 });
 
+window.addEventListener("popstate", () => {
+  readRoute();
+  pushScreen();
+  renderChrome();
+});
+readRoute();
 renderChrome();
 mountFrame();

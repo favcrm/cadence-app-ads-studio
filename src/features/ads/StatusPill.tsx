@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { CampaignStatus } from "../../domain/ads";
 
 export type Tone = "neutral" | "ok" | "warn" | "fail" | "info" | "accent";
 
@@ -16,6 +17,10 @@ export function StatusPill({
       {children}
     </span>
   );
+}
+
+export function campaignStatusLabel(status: CampaignStatus): "Active" | "Paused" | "Limited" {
+  return status === "ACTIVE" ? "Active" : status === "PAUSED" ? "Paused" : "Limited";
 }
 
 export function statusTone(status: string): Tone {

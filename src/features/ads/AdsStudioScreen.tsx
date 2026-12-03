@@ -9,6 +9,7 @@ import {
 } from "../../domain/ads";
 import { AccountsTab } from "./AccountsTab";
 import { CampaignsTab } from "./CampaignsTab";
+import { CampaignWorkspace } from "./CampaignWorkspace";
 import { CreativesTab } from "./CreativesTab";
 import { DetailDrawer, type ActiveDrawer } from "./DetailDrawer";
 import { AdsLocaleProvider, useLocale } from "./locale";
@@ -70,6 +71,7 @@ function Mounted() {
   const [search, setSearch] = useState("");
 
   const [drawer, setDrawer] = useState<ActiveDrawer | null>(null);
+  const [campaignRouteError, setCampaignRouteError] = useState(false);
   const [connectionsByPlatform, setConnectionsByPlatform] = useState<
     Partial<Record<Platform, ConnectedAssetsReply>>
   >({});
@@ -165,25 +167,15 @@ function Mounted() {
     snapshot?.route.params?.id?.trim() || snapshot?.route.record_id?.trim() || "";
   const routeSection = snapshot?.route.section ?? "overview";
   useEffect(() => {
-    if (!data || !routeTargetId) return;
+    if (!data || !routeTargetId || routeSection !== "creatives") return;
     const targetKey = `${routeSection}:${routeTargetId}`;
     if (openedRouteTarget.current === targetKey) return;
-    if (routeSection === "campaigns") {
-      const found = data.campaigns.find(
-        (c) => c.id === routeTargetId || c.profile.campaign_key === routeTargetId,
-      );
-      if (found) {
-        openedRouteTarget.current = targetKey;
-        setDrawer({ kind: "campaign", record: found });
-      }
-    } else if (routeSection === "creatives") {
-      const found = data.assets.find(
-        (a) => a.id === routeTargetId || a.profile.asset_key === routeTargetId,
-      );
-      if (found) {
-        openedRouteTarget.current = targetKey;
-        setDrawer({ kind: "asset", record: found });
-      }
+    const found = data.assets.find(
+      (a) => a.id === routeTargetId || a.profile.asset_key === routeTargetId,
+    );
+    if (found) {
+      openedRouteTarget.current = targetKey;
+      setDrawer({ kind: "asset", record: found });
     }
   }, [data, routeSection, routeTargetId]);
 
@@ -264,6 +256,20 @@ function Mounted() {
   const canConnect = !canvas && actions.includes("connections.connect");
 
   const activeParams = Object.entries(route.params ?? {});
+  const campaignTarget = route.record_id || route.params?.id?.trim();
+  const selectedCampaign = route.section === "campaigns" && campaignTarget
+    ? data?.campaigns.find((row) => row.id === campaignTarget) ??
+      (!route.record_id ? data?.campaigns.find((row) => row.profile.campaign_key === campaignTarget) : undefined)
+    : undefined;
+  const openCampaign = (id: string | null, requestedRange?: string) => {
+    const params = { ...route.params };
+    delete params.id;
+    if (requestedRange) params.range = requestedRange;
+    else if (route.section === "overview" && range !== "7d") params.range ??= range;
+    setCampaignRouteError(false);
+    void patchRoute({ section: "campaigns", view: "list", record_id: id, params })
+      .catch(() => setCampaignRouteError(true));
+  };
 
   return (
     <main className={`app-outlet ads ${canvas ? "ads-canvas" : ""}`}>
@@ -289,6 +295,9 @@ function Mounted() {
             </span>
           ))}
         </div>
+      )}
+      {campaignRouteError && (
+        <ErrorNotice>{t("Could not change the campaign view.")}</ErrorNotice>
       )}
 
       {loadErr ? (
@@ -326,14 +335,22 @@ function Mounted() {
                 void patchRoute({ section: "accounts", view: "list", record_id: null });
               }}
               onGoSection={(section) => void patchRoute({ section, view: "list", record_id: null })}
-              onInspectCampaign={(id) => {
-                const found = data.campaigns.find((c) => c.id === id);
-                if (found) setDrawer({ kind: "campaign", record: found });
-              }}
+              onInspectCampaign={(id) => openCampaign(id)}
             />
           )}
 
-          {route.section === "campaigns" && (
+          {route.section === "campaigns" && campaignTarget && (
+            <CampaignWorkspace
+              campaign={selectedCampaign}
+              accounts={data.accounts}
+              auditEvents={data.auditEvents}
+              range={route.params?.range}
+              onShowSaved={() => selectedCampaign && openCampaign(selectedCampaign.id, "7d")}
+              onBack={() => openCampaign(null)}
+            />
+          )}
+
+          {route.section === "campaigns" && !campaignTarget && (
             <CampaignsTab
               campaigns={data.campaigns}
               accounts={data.accounts}
@@ -348,10 +365,7 @@ function Mounted() {
                 setPlatformFilter("all");
                 setStatusFilter("all");
               }}
-              onInspectCampaign={(id) => {
-                const found = data.campaigns.find((c) => c.id === id);
-                if (found) setDrawer({ kind: "campaign", record: found });
-              }}
+              onInspectCampaign={(id) => openCampaign(id)}
             />
           )}
 
@@ -540,7 +554,6 @@ function Mounted() {
             <DetailDrawer
               drawer={drawer}
               accounts={data.accounts}
-              auditEvents={data.auditEvents}
               canConnect={canConnect}
               onConnectPlatform={async (platform) => {
                 await connectAdPlatform(scope, platform, "accounts");

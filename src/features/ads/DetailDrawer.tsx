@@ -1,28 +1,24 @@
-import { Button, DataTable, Detail, DrawerShell, Field, Select } from "@cadence/screen-ui";
+import { Button, Detail, DrawerShell, Field, Select } from "@cadence/screen-ui";
 import { useMemo, useState, type FormEvent } from "react";
 import {
   assetCapStatus,
   formatBytesCompact,
   formatDuration,
-  isCpaOutlier,
   validateAccountInput,
   validateCreativePointer,
   type AdAccountProfile,
-  type AdCampaignProfile,
-  type AuditEventProfile,
   type CreativeAssetProfile,
   type MediaKind,
   type Platform,
   type StoredRecord,
 } from "../../domain/ads";
-import { fmtMoney, parseMajorToMinor } from "../../domain/money";
+import { parseMajorToMinor } from "../../domain/money";
 import { AssetGraphic } from "./CreativesTab";
 import { useLocale } from "./locale";
 import { normalizeExternalAccountId } from "./records";
 import { StatusPill, statusTone } from "./StatusPill";
 
 export type ActiveDrawer =
-  | { kind: "campaign"; record: StoredRecord<AdCampaignProfile> }
   | { kind: "new_account" }
   | { kind: "asset"; record: StoredRecord<CreativeAssetProfile> }
   | { kind: "new_asset" };
@@ -30,7 +26,6 @@ export type ActiveDrawer =
 export function DetailDrawer({
   drawer,
   accounts,
-  auditEvents,
   canConnect,
   onConnectPlatform,
   onClose,
@@ -39,7 +34,6 @@ export function DetailDrawer({
 }: {
   drawer: ActiveDrawer;
   accounts: readonly StoredRecord<AdAccountProfile>[];
-  auditEvents: readonly StoredRecord<AuditEventProfile>[];
   canConnect: boolean;
   onConnectPlatform: (platform: Platform) => Promise<void>;
   onClose: () => void;
@@ -127,187 +121,22 @@ export function DetailDrawer({
     );
   }
 
-  if (drawer.kind === "new_account") {
-    return (
-      <NewAccountDrawer
-        existingAccounts={accounts}
-        canConnect={canConnect}
-        onConnectPlatform={onConnectPlatform}
-        busy={busy}
-        onClose={onClose}
-        onSubmit={async (account) => {
-          setBusy(true);
-          try {
-            await onCreateAccount(account);
-            onClose();
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
-    );
-  }
-
   return (
-    <CampaignDrawer
-      campaign={drawer.record}
-      accounts={accounts}
-      auditEvents={auditEvents}
+    <NewAccountDrawer
+      existingAccounts={accounts}
+      canConnect={canConnect}
+      onConnectPlatform={onConnectPlatform}
+      busy={busy}
       onClose={onClose}
-    />
-  );
-}
-
-function CampaignDrawer({
-  campaign,
-  accounts,
-  auditEvents,
-  onClose,
-}: {
-  campaign: StoredRecord<AdCampaignProfile>;
-  accounts: readonly StoredRecord<AdAccountProfile>[];
-  auditEvents: readonly StoredRecord<AuditEventProfile>[];
-  onClose: () => void;
-}) {
-  const { locale, t } = useLocale();
-  const c = campaign.profile;
-  const acct =
-    accounts.find((a) => a.profile.account_key === c.account_key)?.profile ?? accounts[0]?.profile;
-
-  const ctr = c.impressions_7d > 0 ? `${((c.clicks_7d / c.impressions_7d) * 100).toFixed(2)}%` : "—";
-  const currency = acct?.currency ?? "HKD";
-
-  const tabs = [
-    {
-      id: "perf",
-      label: t("Performance"),
-      panel: (
-        <div style={{ display: "grid", gap: "16px" }}>
-          <div className="ads-drawer-kpis">
-            <div className="ads-drawer-kpi">
-              <span className="text-micro text-ink-500">{t("7d Spend")}</span>
-              <strong className="num">{fmtMoney(c.spend_7d_minor, currency)}</strong>
-            </div>
-            <div className="ads-drawer-kpi">
-              <span className="text-micro text-ink-500">{t("Budget/d")}</span>
-              <strong className="num">{fmtMoney(c.daily_budget_minor, currency)}</strong>
-            </div>
-            <div className="ads-drawer-kpi">
-              <span className="text-micro text-ink-500">{t("Clicks & CTR")}</span>
-              <strong className="num">
-                {c.clicks_7d.toLocaleString("en-US")} ({ctr})
-              </strong>
-            </div>
-            <div className="ads-drawer-kpi">
-              <span className="text-micro text-ink-500">{t("CPA")}</span>
-              <strong className={`num ${isCpaOutlier(c.cpa_minor) ? "ads-cpa-warn" : ""}`}>
-                {fmtMoney(c.cpa_minor, currency)}
-              </strong>
-            </div>
-          </div>
-          <Detail
-            items={[
-              {
-                key: "status",
-                term: t("Status"),
-                value: <StatusPill tone={statusTone(c.status)}>{c.status}</StatusPill>,
-              },
-              { key: "obj", term: t("Objective"), value: <span className="num">{c.objective}</span> },
-              {
-                key: "conv",
-                term: t("Conversions"),
-                value: (
-                  <span className="num">
-                    {c.platform === "google"
-                      ? c.google_conversions !== null
-                        ? `${c.google_conversions} conv.`
-                        : "—"
-                      : c.meta_actions_json?.map((a) => `${a.actionType}: ${a.value}`).join(" · ") ??
-                        "—"}
-                  </span>
-                ),
-              },
-            ]}
-          />
-        </div>
-      ),
-    },
-    {
-      id: "sets",
-      label: t("Ad Sets / Groups"),
-      panel:
-        c.ad_sets_json.length === 0 ? (
-          <div className="ads-card" style={{ padding: "14px" }}>
-            <strong style={{ color: "var(--color-ink-100)" }}>
-              {t("Campaigns only — individual ads not imported")}
-            </strong>
-            <p className="text-micro text-ink-400" style={{ margin: 0 }}>
-              {t(
-                "This campaign sync captures campaign settings and 7-day metrics. Ad sets, ad groups, and individual ads are not imported yet.",
-              )}
-            </p>
-          </div>
-        ) : (
-          <DataTable
-            label={t("Ad Sets / Groups")}
-            rows={c.ad_sets_json}
-            rowKey={(r) => r.name}
-            columns={[
-              { key: "name", header: t("Campaign Name"), cell: (r) => <strong>{r.name}</strong> },
-              {
-                key: "status",
-                header: t("Status"),
-                cell: (r) => <StatusPill tone={statusTone(r.status)}>{r.status}</StatusPill>,
-              },
-              {
-                key: "budget",
-                header: t("Budget/d"),
-                cellClassName: "ads-num-col num",
-                cell: (r) => fmtMoney(r.budgetMinor, currency),
-              },
-              {
-                key: "spend",
-                header: t("7d Spend"),
-                cellClassName: "ads-num-col num",
-                cell: (r) => fmtMoney(r.spendMinor, currency),
-              },
-            ]}
-          />
-        ),
-    },
-    {
-      id: "audit",
-      label: t("Audit Log"),
-      panel: (
-        <div className="ads-audit-list">
-          {auditEvents.map((ev) => (
-            <div key={ev.id} className="ads-audit-item">
-              <div className="ads-row-between">
-                <StatusPill tone={statusTone(ev.profile.kind)}>{ev.profile.kind}</StatusPill>
-                <span className="text-micro text-ink-500 num">{ev.profile.occurred_at}</span>
-              </div>
-              <div>
-                {locale === "zh-TW" && ev.profile.summary_zh
-                  ? ev.profile.summary_zh
-                  : ev.profile.summary}
-              </div>
-            </div>
-          ))}
-        </div>
-      ),
-    },
-  ];
-
-  return (
-    <DrawerShell
-      kind={c.platform === "meta" ? t("Meta Ads") : t("Google Ads")}
-      label={c.name}
-      title={c.name}
-      subtitle={`${c.account_key} · #${c.external_campaign_id}`}
-      pills={<StatusPill tone={statusTone(c.status)}>{c.status}</StatusPill>}
-      tabs={tabs}
-      onClose={onClose}
-      primary={<Button onClick={onClose}>{t("Close")}</Button>}
+      onSubmit={async (account) => {
+        setBusy(true);
+        try {
+          await onCreateAccount(account);
+          onClose();
+        } finally {
+          setBusy(false);
+        }
+      }}
     />
   );
 }

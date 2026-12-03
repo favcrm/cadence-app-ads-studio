@@ -46,8 +46,8 @@ Discover connected tools via `find_tools` (UI), `connected_tools_list` (MCP), or
 
 Declared navigation sections and views in `screens/ads-studio/screens.json`:
 - `overview` — 7-day summary cards, channel conversion split, spend pacing vs guardrails (`params`: `range` `7d|30d|month`, `platform` `all|meta|google`)
-- `campaigns` / `campaign_audit` — campaign table with filters and ad-set drawer (`params`: `range`, `platform`, `status` `all|ACTIVE|PAUSED|LIMITED`, `q`)
-- `campaign` — opens the campaign detail drawer for `id` (`section: "campaigns"`, `params`: `id`)
+- `campaigns` / `campaign_audit` — campaign table with filters and links to full-page campaign evidence (`params`: `range`, `platform`, `status` `all|ACTIVE|PAUSED|LIMITED`, `q`)
+- `campaign` — opens full-page saved campaign evidence for `id` (`section: "campaigns"`, `params`: `id`)
 - `creatives` — Workspace Media asset pointers and copy specs
 - `accounts` — Meta/Google account connections and daily guardrails
 

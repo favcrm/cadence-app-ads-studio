@@ -11,7 +11,7 @@ import {
 } from "../../domain/ads";
 import { fmtMoney } from "../../domain/money";
 import { useLocale } from "./locale";
-import { StatusPill, statusTone } from "./StatusPill";
+import { campaignStatusLabel, StatusPill, statusTone } from "./StatusPill";
 
 export function CampaignsTab({
   accounts,
@@ -42,9 +42,6 @@ export function CampaignsTab({
     status: statusFilter,
     query: search,
   });
-
-  const statusLabel = (s: CampaignStatus) =>
-    s === "ACTIVE" ? t("Active") : s === "PAUSED" ? t("Paused") : t("Limited");
 
   const columns: DataTableColumn<StoredRecord<AdCampaignProfile>>[] = [
     {
@@ -83,7 +80,7 @@ export function CampaignsTab({
       key: "status",
       header: t("Status"),
       cell: ({ profile: c }) => (
-        <StatusPill tone={statusTone(c.status)}>{statusLabel(c.status)}</StatusPill>
+        <StatusPill tone={statusTone(c.status)}>{t(campaignStatusLabel(c.status))}</StatusPill>
       ),
     },
     {
@@ -164,7 +161,7 @@ export function CampaignsTab({
       cellClassName: "ads-num-col",
       cell: ({ id }) => (
         <Button size="sm" onClick={() => onInspectCampaign(id)}>
-          {t("Inspect")}
+          {t("Open campaign")}
         </Button>
       ),
     },
@@ -224,7 +221,7 @@ export function CampaignsTab({
               aria-pressed={statusFilter === st}
               onClick={() => onStatusChange(st)}
             >
-              {st === "all" ? t("All statuses") : statusLabel(st)}
+              {st === "all" ? t("All statuses") : t(campaignStatusLabel(st))}
             </button>
           ))}
         </div>

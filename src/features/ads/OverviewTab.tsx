@@ -496,7 +496,7 @@ export function OverviewTab({
                       {fmtMoney(row.profile.cpa_minor, curr)}
                     </span>
                     <Button size="sm" onClick={() => onInspectCampaign(row.id)}>
-                      {t("Inspect")}
+                      {t("Open campaign")}
                     </Button>
                   </div>
                 </div>
