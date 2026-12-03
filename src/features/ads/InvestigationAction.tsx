@@ -24,7 +24,7 @@ export function InvestigationAction({ scope, campaignId }: { scope: DisplayScope
       setOutcome({ state: "submitted", receipt: await requestInvestigation(scope, campaignId) });
     } catch (error) {
       if (error instanceof ApiError && (error.code === "cancelled" || error.code === "expired" || error.code === "superseded")) return;
-      if (error instanceof ApiError && error.status < 500) {
+      if (error instanceof ApiError && error.status < 500 && error.code !== "failed") {
         setOutcome({ state: "refused", detail: error.message });
       } else {
         setOutcome({ state: "unknown" });

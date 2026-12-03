@@ -23,6 +23,7 @@ const VIEW_PRESETS: Record<string, { section: SectionId; params: Record<string, 
     section: "campaigns",
     params: { range: "7d", platform: "meta", status: "LIMITED" },
   },
+  investigation_blocked: { section: "overview", params: {} },
   overview_range: {
     section: "overview",
     params: { range: "30d", platform: "google" },
@@ -210,6 +211,9 @@ function handleInvestigation(port: MessagePort, id: string, verb: unknown, args:
   const campaign = tableRows("ad_campaigns")?.find(row => row.id === args.campaign_id)?.profile;
   const account = tableRows("ad_accounts")?.find(row => row.profile.account_key === campaign?.account_key)?.profile;
   if (campaign?.platform !== "meta" || !account) return refuse("not_found", "No matching synthetic Meta campaign.");
+  if (selView.value === "investigation_blocked") {
+    return refuse("report_unavailable", "A qualified Meta report for this campaign is unavailable.");
+  }
   if (investigationDialog.open) return refuse("busy", "Finish reviewing the current request.");
   investigationScope.textContent = `${account.display_name} · ${campaign.name} · 2026-11-25 to 2026-12-01 · ads-specialist`;
   investigationDialog.returnValue = "";
