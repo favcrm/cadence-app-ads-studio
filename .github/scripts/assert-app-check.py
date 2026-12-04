@@ -27,11 +27,16 @@ if report.get("ok") is True:
 checks = ((report.get("compatibility") or {}).get("checks")) or []
 bad = {check.get("contract") for check in checks if not check.get("ok")}
 refusal = ((report.get("refusal") or {}).get("message")) or ""
+# Content errors and compatibility errors can appear in the same refusal.
+storage_only = (
+    "app is not installable — app requires host contract 'app-storage' "
+    "major 1 — this host supports none (unknown contract)"
+)
 digest = report.get("digest")
 files = report.get("files")
 if (
     bad == {"app-storage"}
-    and "app-storage" in refusal
+    and refusal == storage_only
     and isinstance(digest, str)
     and digest.startswith("sha256:")
     and isinstance(files, list)

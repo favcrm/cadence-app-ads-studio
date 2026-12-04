@@ -65,12 +65,6 @@ listing:
         - Keep manual ad account entry as a collapsible fallback when connections are unavailable
         - Declare canvas views in screens.json for filtered overview, campaign audit, and campaign-by-id views
       keeps: Existing ad accounts, campaigns, staged proposals, creative pointers, and audit events stay unchanged
-    - version: '0.4.0'
-      notes:
-        - Support host Settings Connections ad-account pinning and read-only campaign sync
-        - Normalize YouTube video IDs and URLs alongside temporary signed Workspace media pointers
-        - Update screen copy, zh-HK locales, and bundled skills for hosted creative delivery
-      keeps: Existing ad accounts, campaigns, staged proposals, creative pointers, and audit events stay unchanged
 ---
 
 # Ads Studio
