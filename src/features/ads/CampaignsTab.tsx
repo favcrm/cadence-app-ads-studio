@@ -177,6 +177,7 @@ export function CampaignsTab({
           <input
             id="ads-camp-search"
             type="search"
+            maxLength={200}
             className="field"
             style={{ width: "100%", height: "28px" }}
             value={search}

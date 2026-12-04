@@ -103,20 +103,18 @@ function Mounted() {
     return () => clearTimeout(timer);
   }, [snapshot]);
 
-  const paramsKey = JSON.stringify(snapshot?.route.params ?? {});
+  const routePlatform = snapshot?.route.params.platform;
+  const routeStatus = snapshot?.route.params.status;
+  const routeSearch = snapshot?.route.params.q;
   useEffect(() => {
-    const params = snapshot?.route.params;
-    if (!params) return;
-    if (params.platform && ["all", "meta", "google"].includes(params.platform)) {
-      setPlatformFilter(params.platform as "all" | Platform);
-    }
-    if (params.status && ["all", "ACTIVE", "PAUSED", "LIMITED"].includes(params.status)) {
-      setStatusFilter(params.status as "all" | CampaignStatus);
-    }
-    if (typeof params.q === "string") {
-      setSearch(params.q);
-    }
-  }, [paramsKey]);
+    setPlatformFilter(routePlatform === "meta" || routePlatform === "google" ? routePlatform : "all");
+    setStatusFilter(
+      routeStatus === "ACTIVE" || routeStatus === "PAUSED" || routeStatus === "LIMITED"
+        ? routeStatus
+        : "all",
+    );
+    setSearch(routeSearch ?? "");
+  }, [routePlatform, routeStatus, routeSearch]);
 
   const refresh = useCallback(async () => {
     if (!snapshot) return;
@@ -129,8 +127,9 @@ function Mounted() {
     }
   }, [snapshot?.scope.installId, snapshot?.scope.digest]);
 
+  const canReadConnections = !canvas && snapshot?.actions.includes("connections.assets") === true;
   const loadAllConnections = useCallback(async () => {
-    if (!snapshot || canvas || !snapshot.actions.includes("connections.assets")) return;
+    if (!snapshot || !canReadConnections) return;
     if (connectionsInFlightRef.current) return connectionsInFlightRef.current;
 
     const run = (async () => {
@@ -156,7 +155,7 @@ function Mounted() {
       connectionsInFlightRef.current = null;
     });
     return connectionsInFlightRef.current;
-  }, [snapshot?.scope.installId, snapshot?.scope.digest, canvas, snapshot?.actions]);
+  }, [snapshot?.scope.installId, snapshot?.scope.digest, canReadConnections]);
 
   const hasSnapshot = snapshot !== null;
   useEffect(() => {
@@ -269,14 +268,27 @@ function Mounted() {
     id: string | null = null,
     mode?: "saved" | "brief",
   ) => {
-    const params = { ...route.params };
-    delete params.id;
-    delete params.investigation;
-    if (mode === "saved") params.range = "7d";
+    const params: Record<string, string> = {};
+    const range = mode === "saved" ? "7d" : requestedRange;
+    if (range) params.range = range;
+    if (platformFilter !== "all") params.platform = platformFilter;
+    if (section === "campaigns") {
+      if (statusFilter !== "all") params.status = statusFilter;
+      const query = search.trim();
+      if (query) params.q = query;
+    }
+    const recordId = id && /^[a-z0-9_-]{1,64}$/.test(id) ? id : null;
+    if (id && !recordId) params.id = id;
     if (mode === "brief") params.investigation = "brief";
     setCampaignRouteError(false);
-    void patchRoute({ section, view: "list", record_id: id, params })
-      .catch(() => setCampaignRouteError(true));
+    // The Board's short record field is narrower than hosted storage. `p.id`
+    // carries longer record IDs; omit params only when nothing needs clearing.
+    void patchRoute({
+      section,
+      view: "list",
+      record_id: recordId,
+      ...(Object.keys(params).length || Object.keys(route.params).length ? { params } : {}),
+    }).catch(() => setCampaignRouteError(true));
   };
 
   return (
