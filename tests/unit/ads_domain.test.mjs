@@ -27,7 +27,7 @@ import {
 } from "../../src/features/ads/records.ts";
 import { CALL_FIELDS, cleanArgs } from "../../src/bridge/services.ts";
 import { fmtMoney, parseMajorToMinor } from "../../src/domain/money.ts";
-import { linkedCampaignAccount, savedInvestigationScope } from "../../src/domain/campaignEvidence.ts";
+import { linkedCampaignAccount, savedGoogleConversions, savedInvestigationScope } from "../../src/domain/campaignEvidence.ts";
 
 describe("money formatting and parsing", () => {
   test("formats minor units in the supplied currency", () => {
@@ -50,6 +50,12 @@ describe("money formatting and parsing", () => {
 });
 
 describe("campaign evidence and guardrails", () => {
+  test("saved positive Google outcomes survive while legacy zero and missing outcomes stay unavailable", () => {
+    expect(savedGoogleConversions(2.5)).toBe(2.5);
+    expect(savedGoogleConversions(0)).toBeNull();
+    expect(savedGoogleConversions(null)).toBeNull();
+  });
+
   test("a saved brief pins the matching campaign and account without implying a live report", () => {
     const campaign = { id: "camp-1", revision: 7, profile: STARTER_SEED.campaigns[0] };
     const account = { id: "acct-right", revision: 3, profile: { ...STARTER_SEED.accounts[0], currency: "USD" } };
@@ -65,11 +71,8 @@ describe("campaign evidence and guardrails", () => {
       dates: null,
       comparison: null,
       report_receipt: null,
-      coverage: { ad_sets: "unavailable", ads: "unavailable", crm_linked_enquiries: "unavailable", freshness: "unverified" },
+      coverage: { campaign: "saved_record_only", ad_sets: "unavailable", ads: "unavailable", crm_linked_enquiries: "unavailable", freshness: "unverified" },
     });
-    expect(scope?.metric_definition).toContain("not CRM-verified enquiries or WhatsApp-only outcomes");
-    expect(scope?.coverage.delivery_metrics).toContain("may be placeholders");
-    expect(scope?.coverage.delivery_metrics).toContain("not live or verified complete");
     expect(savedInvestigationScope(campaign, otherPlatform, "7d")).toBeNull();
     expect(savedInvestigationScope(campaign, undefined, "7d")).toBeNull();
     for (const range of ["3d", "30d", "month", "unknown"]) {

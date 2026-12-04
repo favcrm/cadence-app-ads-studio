@@ -7,7 +7,7 @@ import {
   type Platform,
   type StoredRecord,
 } from "../../domain/ads";
-import { isSavedWindow, linkedCampaignAccount } from "../../domain/campaignEvidence";
+import { isSavedWindow, linkedCampaignAccount, savedGoogleConversions } from "../../domain/campaignEvidence";
 import { useLocale } from "./locale";
 import type { ConnectedAssetsReply } from "./records";
 import { campaignStatusLabel, StatusPill, statusTone } from "./StatusPill";
@@ -146,7 +146,7 @@ export function OverviewTab({
               {preview.map((row) => {
                 const c = row.profile;
                 const account = linkedCampaignAccount(c, accounts)?.profile;
-                const missingOutcome = c.platform === "meta" ? !c.meta_actions_json?.length : c.google_conversions === null;
+                const missingOutcome = c.platform === "meta" ? !c.meta_actions_json?.length : savedGoogleConversions(c.google_conversions) === null;
                 return (
                   <li className="ads-review-row" key={row.id}>
                     <div className="ads-title-stack">
@@ -155,7 +155,7 @@ export function OverviewTab({
                         <StatusPill tone={statusTone(c.status)}>{t(campaignStatusLabel(c.status))}</StatusPill>
                       </div>
                       <p className="text-label text-ink-400">{platformLabel(c.platform)} · {account?.display_name ?? t("Account link unavailable")}</p>
-                      {missingOutcome && <p className="text-label text-ink-400">{t("Outcome counts were not saved; this is not zero results.")}</p>}
+                      {missingOutcome && <p className="text-label text-ink-400">{t("Outcome counts are unavailable; this is not zero results.")}</p>}
                     </div>
                     <div className="ads-toolbar">
                       <Button size="sm" onClick={() => onOpenCampaign(row.id)}>{t("Open evidence")}</Button>

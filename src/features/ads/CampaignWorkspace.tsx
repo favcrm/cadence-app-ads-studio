@@ -6,7 +6,7 @@ import type {
   AuditEventProfile,
   StoredRecord,
 } from "../../domain/ads";
-import { isSavedWindow, linkedCampaignAccount, savedInvestigationScope } from "../../domain/campaignEvidence";
+import { isSavedWindow, linkedCampaignAccount, savedGoogleConversions, savedInvestigationScope } from "../../domain/campaignEvidence";
 import { fmtMoney } from "../../domain/money";
 import { InvestigationBrief } from "./InvestigationBrief";
 import { useLocale } from "./locale";
@@ -129,7 +129,7 @@ export function CampaignWorkspace({
                   <Detail items={[{
                     key: "conversions",
                     term: t("Conversions"),
-                    value: <span className="num">{c.google_conversions !== null && (c.google_conversions > 0 || (c.spend_7d_minor > 0 && c.impressions_7d > 0 && c.clicks_7d > 0)) ? c.google_conversions.toLocaleString(locale) : t("Not available")}</span>,
+                    value: <span className="num">{savedGoogleConversions(c.google_conversions)?.toLocaleString(locale) ?? t("Not available")}</span>,
                   }]} />
                 ) : (
                   <div className="ads-title-stack">

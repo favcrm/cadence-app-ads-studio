@@ -349,7 +349,7 @@ export const zhHK: Record<string, string> = {
   "Open Campaigns": "前往廣告活動",
   "Only a workspace owner can start this investigation.": "只有工作區擁有人可以啟動這項調查。",
   "Open evidence": "查看證據",
-  "Outcome counts were not saved; this is not zero results.": "未儲存成效次數，不代表成效為零。",
+  "Outcome counts are unavailable; this is not zero results.": "成效次數無法確認，不代表成效為零。",
   "Prepare investigation": "準備調查簡報",
   "Reporting coverage": "報表涵蓋範圍",
   "Reporting gap": "報表資料不足",
@@ -378,6 +378,8 @@ export const zhHK: Record<string, string> = {
   "Ad sets, ad groups, and individual ads are unavailable in this view.": "此檢視不提供廣告組合、廣告群組或個別廣告。",
   "Copy this manual saved-evidence brief into Ads Studio Chat. Nothing is sent from this screen.": "請手動複製這份已儲存證據簡報到 Ads Studio 聊天。此畫面不會傳送任何內容。",
   "Use only saved campaign evidence. Do not fetch live data, sync, write, stage, or change anything.": "只使用已儲存的廣告活動證據。不要擷取即時資料、同步、寫入、暫存或變更任何內容。",
-  "Dates and freshness are unverified. Zero spend, impressions, or clicks may be placeholders, not measured zeros; positive saved values are not live or verified complete. Do not infer conversion-zero tracking completeness when delivery is unknown.": "日期及資料新鮮度未經核實。零花費、曝光或點擊可能只是預設值，並非量度所得的零；已儲存的正數並非即時資料，完整性亦未經核實。投放資料不明時，不能由零轉換推斷追蹤完整。",
+  "Dates and freshness are unverified. Zero spend, impressions, clicks, or Google conversions may be placeholders, not measured zeros. Positive saved values are not live or verified complete.": "日期及資料新鮮度未經核實。零花費、曝光、點擊或 Google 轉換可能只是預設值，並非量度所得的零。已儲存的正數並非即時資料，完整性亦未經核實。",
+  "Keep Meta action types separate. Messaging starts are not CRM-verified enquiries or WhatsApp-only outcomes.": "請分開列出 Meta 各種動作。開始對話不代表經 CRM 核實的查詢，也不只計算 WhatsApp。",
+  "Google Ads conversions are not Meta actions or CRM-verified enquiries.": "Google Ads 轉換並非 Meta 動作，亦不是經 CRM 核實的查詢。",
   "Ad sets, ad groups, and individual ads are unavailable; do not claim an ad or child-record join. Do not combine currencies or outcome definitions.": "廣告組合、廣告群組及個別廣告資料不可用；不要聲稱已連結廣告或子紀錄。不要合併不同幣別或成效定義。",
 };

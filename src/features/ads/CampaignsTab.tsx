@@ -7,7 +7,7 @@ import {
   type Platform,
   type StoredRecord,
 } from "../../domain/ads";
-import { linkedCampaignAccount } from "../../domain/campaignEvidence";
+import { linkedCampaignAccount, savedGoogleConversions } from "../../domain/campaignEvidence";
 import { fmtMoney } from "../../domain/money";
 import { useLocale } from "./locale";
 import { campaignStatusLabel, StatusPill, statusTone } from "./StatusPill";
@@ -120,9 +120,9 @@ export function CampaignsTab({
       cellClassName: "ads-num-col num",
       cell: ({ profile: c }) => {
         if (c.platform === "google") {
-          return c.google_conversions !== null && (c.google_conversions > 0 || (c.spend_7d_minor > 0 && c.impressions_7d > 0 && c.clicks_7d > 0)) ? c.google_conversions.toLocaleString(locale) : t("Not available");
+          return savedGoogleConversions(c.google_conversions)?.toLocaleString(locale) ?? t("Not available");
         }
-        if (!Array.isArray(c.meta_actions_json) || c.meta_actions_json.length === 0) return "—";
+        if (!c.meta_actions_json?.length) return t("Not available");
         return (
           <div style={{ display: "grid", gap: "2px" }}>
             {c.meta_actions_json.map((a, index) => (

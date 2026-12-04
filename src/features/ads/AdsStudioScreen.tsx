@@ -101,6 +101,10 @@ function Mounted() {
     return () => clearTimeout(timer);
   }, [snapshot]);
 
+  const routeSection = snapshot?.route.section ?? "overview";
+  const routeTargetId =
+    snapshot?.route.params.id?.trim() || snapshot?.route.record_id?.trim() || "";
+  const requestedRange = snapshot?.route.params.range;
   const routePlatform = snapshot?.route.params.platform;
   const routeStatus = snapshot?.route.params.status;
   const routeSearch = snapshot?.route.params.q;
@@ -112,7 +116,7 @@ function Mounted() {
         : "all",
     );
     setSearch(routeSearch ?? "");
-  }, [routePlatform, routeStatus, routeSearch]);
+  }, [routeSection, routeTargetId, requestedRange, routePlatform, routeStatus, routeSearch]);
 
   const refresh = useCallback(async () => {
     if (!snapshot) return;
@@ -155,15 +159,18 @@ function Mounted() {
     return connectionsInFlightRef.current;
   }, [snapshot?.scope.installId, snapshot?.scope.digest, canReadConnections]);
 
-  const hasSnapshot = snapshot !== null;
   useEffect(() => {
-    if (!hasSnapshot) return;
-    void refresh().then(() => void loadAllConnections());
-  }, [hasSnapshot, refresh, loadAllConnections]);
+    void refresh();
+  }, [refresh]);
 
-  const routeTargetId =
-    snapshot?.route.params?.id?.trim() || snapshot?.route.record_id?.trim() || "";
-  const routeSection = snapshot?.route.section ?? "overview";
+  // Saved review only reads workspace records. Provider inventories are
+  // needed for Accounts and the empty Overview setup, not campaign links.
+  const needsAccountDiscovery = routeSection === "accounts" ||
+    (routeSection === "overview" && data?.accounts.length === 0 && data.campaigns.length === 0);
+  useEffect(() => {
+    if (needsAccountDiscovery) void loadAllConnections();
+  }, [needsAccountDiscovery, loadAllConnections]);
+
   useEffect(() => {
     if (!data || !routeTargetId || routeSection !== "creatives") return;
     const targetKey = `${routeSection}:${routeTargetId}`;
@@ -180,7 +187,7 @@ function Mounted() {
   // Read `p.connect_provider` as a one-time OAuth return focus hint and clear it cleanly.
   const connectProviderParam = snapshot?.route.params?.connect_provider;
   useEffect(() => {
-    if (!snapshot || !connectProviderParam) return;
+    if (!snapshot || !connectProviderParam || routeSection !== "accounts") return;
     const focus = connectProviderToPlatform(connectProviderParam);
     const nextParams = { ...(snapshot.route.params ?? {}) };
     delete nextParams.connect_provider;
@@ -201,7 +208,7 @@ function Mounted() {
     }).finally(() => {
       if (focus) void loadAllConnections();
     });
-  }, [connectProviderParam, snapshot?.scope.installId, loadAllConnections]);
+  }, [connectProviderParam, routeSection, snapshot?.scope.installId, loadAllConnections]);
 
   // Pre-select sole selectable account per newly loaded platform (never auto-saving)
   // and detect cancelled/incomplete OAuth returns without clearing saved or draft choices.
@@ -253,7 +260,6 @@ function Mounted() {
     actions.includes("records.batch");
   const canConnect = !canvas && actions.includes("connections.connect");
 
-  const requestedRange = route.params?.range;
   const campaignTarget = route.record_id || route.params?.id?.trim();
   const selectedCampaign = route.section === "campaigns" && campaignTarget
     ? data?.campaigns.find((row) => row.id === campaignTarget) ??
