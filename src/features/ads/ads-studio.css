@@ -429,15 +429,6 @@
   font-weight: 600;
 }
 
-.ads-route-params {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: var(--text-micro);
-  color: var(--color-ink-400);
-}
-
 .ads-scope-tag {
   font: 500 var(--text-micro)/1.2 var(--font-mono);
   padding: 3px 7px;

@@ -105,7 +105,7 @@ export const zhHK: Record<string, string> = {
   "Rationale": "調整原因",
   "Within guardrail": "符合每日預算上限",
   "Exceeds guardrail": "超出每日預算上限",
-  "Read-only canvas view · route params active:": "唯讀畫布檢視 · 已套用路由參數：",
+  "Read-only Canvas": "唯讀畫布",
   "No proposals in this view": "此篩選條件下無變更提案",
   "Switch back to All to inspect pending or resolved ad changes.": "切換回「全部」即可檢視待核准或已處理的變更紀錄。",
   "Update daily budget": "調整每日預算",

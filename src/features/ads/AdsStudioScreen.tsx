@@ -254,7 +254,6 @@ function Mounted() {
   const canConnect = !canvas && actions.includes("connections.connect");
 
   const requestedRange = route.params?.range;
-  const activeParams = Object.entries(route.params ?? {}).filter(([key]) => key !== "investigation");
   const campaignTarget = route.record_id || route.params?.id?.trim();
   const selectedCampaign = route.section === "campaigns" && campaignTarget
     ? data?.campaigns.find((row) => row.id === campaignTarget) ??
@@ -308,6 +307,7 @@ function Mounted() {
           <h2 className="text-section" style={{ margin: 0 }} data-outlet-heading>
             {t("Ads Studio")}
           </h2>
+          {canvas && <span className="text-micro text-ink-400">{t("Read-only Canvas")}</span>}
         </div>
         <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
           <Button size="sm" onClick={() => void refresh()}>
@@ -316,16 +316,6 @@ function Mounted() {
         </div>
       </div>
 
-      {canvas && activeParams.length > 0 && (
-        <div className="ads-route-params">
-          <span>{t("Read-only canvas view · route params active:")}</span>
-          {activeParams.map(([k, v]) => (
-            <span key={k} className="ads-scope-tag">
-              p.{k}={v}
-            </span>
-          ))}
-        </div>
-      )}
       {campaignRouteError && (
         <ErrorNotice>{t("Could not change the reporting view.")}</ErrorNotice>
       )}
