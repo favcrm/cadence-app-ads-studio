@@ -1,17 +1,16 @@
 import { Button, DataTable, EmptyState, type DataTableColumn } from "@cadence/screen-ui";
 import {
-  accountCurrency,
   filterCampaigns,
-  isCpaOutlier,
   type AdAccountProfile,
   type AdCampaignProfile,
   type CampaignStatus,
   type Platform,
   type StoredRecord,
 } from "../../domain/ads";
+import { linkedCampaignAccount, savedGoogleConversions } from "../../domain/campaignEvidence";
 import { fmtMoney } from "../../domain/money";
 import { useLocale } from "./locale";
-import { StatusPill, statusTone } from "./StatusPill";
+import { campaignStatusLabel, StatusPill, statusTone } from "./StatusPill";
 
 export function CampaignsTab({
   accounts,
@@ -36,15 +35,16 @@ export function CampaignsTab({
   onClearFilters: () => void;
   onInspectCampaign: (recordId: string) => void;
 }) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const money = (minor: number | null, campaign: AdCampaignProfile) => {
+    const currency = linkedCampaignAccount(campaign, accounts)?.profile.currency;
+    return currency ? fmtMoney(minor, currency) : t("Currency unavailable");
+  };
   const rows = filterCampaigns(campaigns, {
     platform: platformFilter,
     status: statusFilter,
     query: search,
   });
-
-  const statusLabel = (s: CampaignStatus) =>
-    s === "ACTIVE" ? t("Active") : s === "PAUSED" ? t("Paused") : t("Limited");
 
   const columns: DataTableColumn<StoredRecord<AdCampaignProfile>>[] = [
     {
@@ -83,34 +83,33 @@ export function CampaignsTab({
       key: "status",
       header: t("Status"),
       cell: ({ profile: c }) => (
-        <StatusPill tone={statusTone(c.status)}>{statusLabel(c.status)}</StatusPill>
+        <StatusPill tone={statusTone(c.status)}>{t(campaignStatusLabel(c.status))}</StatusPill>
       ),
     },
     {
       key: "budget",
       header: t("Budget/d"),
       cellClassName: "ads-num-col num",
-      cell: ({ profile: c }) => fmtMoney(c.daily_budget_minor, accountCurrency(accounts, c.account_key)),
+      cell: ({ profile: c }) => money(c.daily_budget_minor, c),
     },
     {
       key: "spend",
       header: t("7d Spend"),
       cellClassName: "ads-num-col num",
-      cell: ({ profile: c }) => fmtMoney(c.spend_7d_minor, accountCurrency(accounts, c.account_key)),
+      cell: ({ profile: c }) => c.spend_7d_minor > 0 ? money(c.spend_7d_minor, c) : t("Not available"),
     },
     {
       key: "clicks",
       header: t("Clicks"),
       cellClassName: "ads-num-col num",
       cell: ({ profile: c }) => {
-        const ctr =
-          c.impressions_7d > 0
-            ? `${((c.clicks_7d / c.impressions_7d) * 100).toFixed(2)}%`
-            : "—";
+        const ctr = c.clicks_7d > 0 && c.impressions_7d > 0
+          ? `${((c.clicks_7d / c.impressions_7d) * 100).toFixed(2)}%`
+          : null;
         return (
           <>
-            <div>{c.clicks_7d.toLocaleString("en-US")}</div>
-            <div className="text-micro text-ink-500">{ctr}</div>
+            <div>{c.clicks_7d > 0 ? c.clicks_7d.toLocaleString(locale) : t("Not available")}</div>
+            {ctr && <div className="text-micro text-ink-500">{ctr}</div>}
           </>
         );
       },
@@ -121,21 +120,16 @@ export function CampaignsTab({
       cellClassName: "ads-num-col num",
       cell: ({ profile: c }) => {
         if (c.platform === "google") {
-          return c.google_conversions !== null ? `${c.google_conversions} conv.` : "—";
+          return savedGoogleConversions(c.google_conversions)?.toLocaleString(locale) ?? t("Not available");
         }
-        if (!Array.isArray(c.meta_actions_json) || c.meta_actions_json.length === 0) return "—";
+        if (!c.meta_actions_json?.length) return t("Not available");
         return (
           <div style={{ display: "grid", gap: "2px" }}>
-            {c.meta_actions_json.map((a) => {
-              const label = a.actionType
-                .replace("offsite_conversion.fb_pixel_purchase", "pixel")
-                .replace("onsite_conversion.lead_grouped", "onsite lead");
-              return (
-                <span key={a.actionType} className="text-micro">
-                  <strong>{a.value}</strong> {label}
-                </span>
-              );
-            })}
+            {c.meta_actions_json.map((a, index) => (
+              <span key={index} className="text-micro">
+                <strong>{a.value}</strong> {a.actionType}
+              </span>
+            ))}
           </div>
         );
       },
@@ -144,19 +138,7 @@ export function CampaignsTab({
       key: "cpa",
       header: t("CPA"),
       cellClassName: "ads-num-col num",
-      cell: ({ profile: c }) => {
-        const curr = accountCurrency(accounts, c.account_key);
-        return isCpaOutlier(c.cpa_minor) ? (
-          <div>
-            <span className="ads-cpa-warn">{fmtMoney(c.cpa_minor, curr)}</span>
-            <div className="text-micro" style={{ color: "var(--color-warn)" }}>
-              &gt; {fmtMoney(18000, curr)}
-            </div>
-          </div>
-        ) : (
-          fmtMoney(c.cpa_minor, curr)
-        );
-      },
+      cell: ({ profile: c }) => c.spend_7d_minor > 0 && c.cpa_minor !== null && c.cpa_minor > 0 ? money(c.cpa_minor, c) : t("Not available"),
     },
     {
       key: "action",
@@ -164,7 +146,7 @@ export function CampaignsTab({
       cellClassName: "ads-num-col",
       cell: ({ id }) => (
         <Button size="sm" onClick={() => onInspectCampaign(id)}>
-          {t("Inspect")}
+          {t("Open campaign")}
         </Button>
       ),
     },
@@ -172,6 +154,7 @@ export function CampaignsTab({
 
   return (
     <div style={{ display: "grid", gap: "14px" }}>
+      <p className="text-label text-ink-400">{t("Exact dates and freshness are unverified. Saved values are not live or verified complete. Zero spend, impressions, and clicks may be placeholders and are unavailable.")}</p>
       <div className="ads-toolbar" role="region" aria-label={t("Search campaigns")}>
         <div className="ads-search-wrap">
           <label htmlFor="ads-camp-search" className="sr-only">
@@ -180,6 +163,7 @@ export function CampaignsTab({
           <input
             id="ads-camp-search"
             type="search"
+            maxLength={200}
             className="field"
             style={{ width: "100%", height: "28px" }}
             value={search}
@@ -224,7 +208,7 @@ export function CampaignsTab({
               aria-pressed={statusFilter === st}
               onClick={() => onStatusChange(st)}
             >
-              {st === "all" ? t("All statuses") : statusLabel(st)}
+              {st === "all" ? t("All statuses") : t(campaignStatusLabel(st))}
             </button>
           ))}
         </div>

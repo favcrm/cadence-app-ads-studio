@@ -16,18 +16,18 @@
     {
       "name": "client.js",
       "media_type": "text/javascript",
-      "size": 190574,
-      "sha256": "sha256:00186c560eb506b80c6398927f2189d782b445f91197583ce0d913c0a1dc8e32"
+      "size": 198278,
+      "sha256": "sha256:7d1e0abd54b7bcbd98784e99cec11dc912b81029f30b43a7c3e5ad6c40596294"
     },
     {
       "name": "ads-studio.css",
       "media_type": "text/css",
-      "size": 35471,
-      "sha256": "sha256:b08dbf24c4deed4c8f5b32e068b95e1905714401eed377ab51760ca36a63eb2a"
+      "size": 34642,
+      "sha256": "sha256:85ff0f95a0950c48cb6199593577ecbd3489d7c0d4f30042e0792afd7a4f3f75"
     }
   ],
   "provenance": {
-    "source_digest": "sha256:88cab0eeff51f0dde9458bd22f0dc8d8c1809324d6b71f340a1045597892e31e",
+    "source_digest": "sha256:39271c06da422d40cbb002cb62ec3365fc100f7e0bcd158f3698b81ab795398c",
     "sdk_digest": "sha256:fd65c974511e63b3996e9fa7e438fb4e39df5f508d11636116ef150fcc123e35",
     "toolchain_digest": "sha256:e21cfc8222db408abe6ba5a482520639d9cf4b96481c19aff4b4246af8a65e42"
   },
@@ -100,9 +100,7 @@
         "range": {
           "type": "enum",
           "values": [
-            "7d",
-            "30d",
-            "month"
+            "7d"
           ]
         },
         "platform": {
@@ -126,9 +124,7 @@
         "range": {
           "type": "enum",
           "values": [
-            "7d",
-            "30d",
-            "month"
+            "7d"
           ]
         },
         "platform": {
@@ -164,9 +160,7 @@
         "range": {
           "type": "enum",
           "values": [
-            "7d",
-            "30d",
-            "month"
+            "7d"
           ]
         },
         "platform": {

@@ -105,20 +105,6 @@ export interface AuditEventProfile {
   occurred_at: string;
 }
 
-export interface OverviewSummary {
-  totalSpendMinor: number;
-  metaSpendMinor: number;
-  googleSpendMinor: number;
-  totalImpressions: number;
-  totalClicks: number;
-  ctrText: string;
-  blendedCpcMinor: number | null;
-  googleConversions: number;
-  metaPurchases: number;
-  metaLeads: number;
-  trackedCount: number;
-}
-
 export function isCpaOutlier(cpaMinor: number | null): boolean {
   return cpaMinor !== null && cpaMinor > CPA_OUTLIER_THRESHOLD_MINOR;
 }
@@ -254,34 +240,6 @@ export function isStarterDataset(campaigns: readonly StoredRecord<AdCampaignProf
   return campaigns.some(
     (c) => c.profile.campaign_key === "cmp_meta_101" || c.profile.campaign_key === "cmp_google_201",
   );
-}
-
-export interface ChannelPacingRow {
-  platform: Platform;
-  avgDailySpendMinor: number;
-  dailyBudgetMinor: number;
-  guardrailMinor: number;
-  spend7dMinor: number;
-}
-
-export function computeChannelPacing(
-  campaigns: readonly StoredRecord<AdCampaignProfile>[],
-  accounts: readonly StoredRecord<AdAccountProfile>[],
-): ChannelPacingRow[] {
-  return (["meta", "google"] as const)
-    .map((platform) => {
-      const chans = campaigns.filter((c) => c.profile.platform === platform);
-      const accts = accounts.filter((a) => a.profile.platform === platform);
-      if (chans.length === 0 && accts.length === 0) return null;
-      const spend7dMinor = chans.reduce((s, c) => s + c.profile.spend_7d_minor, 0);
-      const avgDailySpendMinor = Math.round(spend7dMinor / 7);
-      const dailyBudgetMinor = chans
-        .filter((c) => c.profile.status !== "PAUSED")
-        .reduce((s, c) => s + c.profile.daily_budget_minor, 0);
-      const guardrailMinor = accts.reduce((s, a) => s + a.profile.daily_guardrail_minor, 0);
-      return { platform, avgDailySpendMinor, dailyBudgetMinor, guardrailMinor, spend7dMinor };
-    })
-    .filter((row): row is ChannelPacingRow => row !== null);
 }
 
 export function validateAccountInput(input: {
@@ -488,48 +446,6 @@ export function validateCreativePointer(input: {
   };
 }
 
-export function summarizeOverview(campaigns: readonly AdCampaignProfile[]): OverviewSummary {
-  const totalSpendMinor = campaigns.reduce((s, c) => s + c.spend_7d_minor, 0);
-  const metaSpendMinor = campaigns
-    .filter((c) => c.platform === "meta")
-    .reduce((s, c) => s + c.spend_7d_minor, 0);
-  const googleSpendMinor = campaigns
-    .filter((c) => c.platform === "google")
-    .reduce((s, c) => s + c.spend_7d_minor, 0);
-  const totalImpressions = campaigns.reduce((s, c) => s + c.impressions_7d, 0);
-  const totalClicks = campaigns.reduce((s, c) => s + c.clicks_7d, 0);
-  const ctrText =
-    totalImpressions > 0 ? `${((totalClicks / totalImpressions) * 100).toFixed(2)}%` : "—";
-  const blendedCpcMinor = totalClicks > 0 ? Math.round(totalSpendMinor / totalClicks) : null;
-  const googleConversions = campaigns
-    .filter((c) => c.platform === "google" && c.google_conversions !== null)
-    .reduce((s, c) => s + (c.google_conversions ?? 0), 0);
-
-  let metaPurchases = 0;
-  let metaLeads = 0;
-  for (const c of campaigns) {
-    if (c.platform !== "meta" || !Array.isArray(c.meta_actions_json)) continue;
-    for (const act of c.meta_actions_json) {
-      if (act.actionType === "purchase") metaPurchases += act.value;
-      else if (act.actionType === "lead") metaLeads += act.value;
-    }
-  }
-
-  return {
-    totalSpendMinor,
-    metaSpendMinor,
-    googleSpendMinor,
-    totalImpressions,
-    totalClicks,
-    ctrText,
-    blendedCpcMinor,
-    googleConversions,
-    metaPurchases,
-    metaLeads,
-    trackedCount: campaigns.length,
-  };
-}
-
 export function filterCampaigns<T extends AdCampaignProfile>(
   rows: readonly StoredRecord<T>[],
   filter: { platform: "all" | Platform; status: "all" | CampaignStatus; query: string },
@@ -549,17 +465,6 @@ export function filterCampaigns<T extends AdCampaignProfile>(
     return true;
   });
 }
-
-/** Deterministic daily 7-day synthetic pacing buckets matching starter campaigns (HK$18,420.50 total). */
-export const STARTER_DAILY_PACING: readonly { day: string; googleMinor: number; metaMinor: number }[] = [
-  { day: "Mon", googleMinor: 98000, metaMinor: 128000 },
-  { day: "Tue", googleMinor: 112000, metaMinor: 144000 },
-  { day: "Wed", googleMinor: 108000, metaMinor: 152000 },
-  { day: "Thu", googleMinor: 124000, metaMinor: 168000 },
-  { day: "Fri", googleMinor: 138000, metaMinor: 184000 },
-  { day: "Sat", googleMinor: 102000, metaMinor: 152000 },
-  { day: "Sun", googleMinor: 97650, metaMinor: 134400 },
-];
 
 export const STARTER_SEED: {
   accounts: AdAccountProfile[];

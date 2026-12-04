@@ -320,6 +320,18 @@ async function listTable<T>(scope: DisplayScope, table: string): Promise<StoredR
   return parseRecords<T>(res);
 }
 
+function isMetaActionCount(value: unknown): value is MetaActionCount {
+  if (!value || typeof value !== "object") return false;
+  const action = value as Partial<MetaActionCount>;
+  return typeof action.actionType === "string" && action.actionType.length > 0 &&
+    typeof action.value === "number" && Number.isFinite(action.value) && action.value >= 0;
+}
+
+function parseMetaActionCounts(value: unknown): MetaActionCount[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.every(isMetaActionCount) ? value : value.filter(isMetaActionCount);
+}
+
 export async function loadWorkspaceData(scope: DisplayScope): Promise<WorkspaceDataset> {
   const [accounts, campaigns, assets, auditEvents] = await Promise.all([
     listTable<AdAccountProfile>(scope, "ad_accounts"),
@@ -327,6 +339,13 @@ export async function loadWorkspaceData(scope: DisplayScope): Promise<WorkspaceD
     listTable<CreativeAssetProfile>(scope, "creative_assets"),
     listTable<AuditEventProfile>(scope, "audit_events"),
   ]);
+  // v1 stores opaque JSON for Meta actions. Decode once for every saved view.
+  for (const row of campaigns) {
+    const actions = parseMetaActionCounts(row.profile.meta_actions_json);
+    if (actions !== row.profile.meta_actions_json) {
+      row.profile = { ...row.profile, meta_actions_json: actions };
+    }
+  }
   return {
     accounts,
     campaigns,
@@ -602,17 +621,7 @@ export function parseImportedCampaignsReply(raw: unknown): ImportedCampaignsRepl
         c.status === "ACTIVE" || c.status === "PAUSED" || c.status === "LIMITED"
           ? c.status
           : "PAUSED";
-      const actions = Array.isArray(c.meta_actions_json)
-        ? c.meta_actions_json
-            .filter(
-              (a): a is Record<string, unknown> =>
-                !!a && typeof a === "object" && typeof a.actionType === "string",
-            )
-            .map((a) => ({
-              actionType: a.actionType as string,
-              value: typeof a.value === "number" && Number.isFinite(a.value) ? a.value : 0,
-            }))
-        : null;
+      const actions = parseMetaActionCounts(c.meta_actions_json);
       return {
         external_campaign_id: String(c.external_campaign_id ?? ""),
         name: String(c.name ?? c.external_campaign_id ?? "Campaign").slice(0, 160),

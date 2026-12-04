@@ -1,7 +1,7 @@
 ---
 app: ads-studio
 title: Ads Studio
-version: '0.8.0'
+version: '0.9.0'
 summary: Cross-channel Meta Ads and Google Ads console for spend guardrails, owner-approved live changes, and Workspace media pointers.
 needs:
   connections: []
@@ -14,11 +14,11 @@ listing:
   icon: assets/ads-studio.svg
   publisher:
     name: Cadence
-  about: Ads Studio brings Meta Ads and Google Ads campaigns into one Cadence workspace. Connect ad platforms directly from the Accounts tab, toggle enabled or disabled accounts, track daily spend limits, sync live 7-day spend and split conversions, spot CPA outliers, stage real Meta/Google budget and status mutations through Cadence Home approval cards, check CJK half-width Google RSA and Meta ad copy rules, and deliver creatives via signed Workspace Files URLs or YouTube video IDs.
+  about: Ads Studio brings Meta Ads and Google Ads campaigns into one Cadence workspace. Connect ad platforms directly from the Accounts tab, toggle enabled or disabled accounts, track daily spend limits, and review saved 7-day campaign evidence with separate conversions. Exact report dates and freshness are unverified. Copy a brief for manual read-only review in chat. Existing connected-tool changes remain subject to Cadence Home approval, and creative pointers are stored in Workspace Files.
   can:
     - Connect Meta Ads and Google Ads platforms directly and toggle enabled or disabled accounts
     - Track Meta Ads and Google Ads campaigns with separate conversion reporting
-    - Enforce daily spend limits and highlight high-CPA outliers
+    - Review daily spend guardrails and saved campaign evidence
     - Stage live campaign and ad-set changes directly in Cadence Home for owner approval
     - Store image and video pointers linked to Workspace Files
   screenshots: []
@@ -34,6 +34,11 @@ listing:
       tagline: 統一檢視 Meta 與 Google 廣告支出並以負責人審批控管變更
       summary: 在同一工作區追蹤 Meta 與 Google 廣告活動、設定每日支出護欄、透過主頁審批控管預算與狀態調整，並管理工作區素材指標。
   changes:
+    - version: '0.9.0'
+      notes:
+        - Review saved 7-day campaign evidence with missing data shown explicitly; exact dates and freshness are unverified
+        - Copy a saved-evidence brief to paste manually into chat for read-only review
+      keeps: Existing ad accounts, campaigns, historical proposals rows, creative pointers, and audit events stay intact
     - version: '0.8.0'
       notes:
         - Remove shadow Proposals tab so live spend and status changes approve once in Cadence Home
@@ -59,12 +64,6 @@ listing:
         - Auto-fill display name, external ID, currency, and timezone from Settings Connections
         - Keep manual ad account entry as a collapsible fallback when connections are unavailable
         - Declare canvas views in screens.json for filtered overview, campaign audit, and campaign-by-id views
-      keeps: Existing ad accounts, campaigns, staged proposals, creative pointers, and audit events stay unchanged
-    - version: '0.4.0'
-      notes:
-        - Support host Settings Connections ad-account pinning and read-only campaign sync
-        - Normalize YouTube video IDs and URLs alongside temporary signed Workspace media pointers
-        - Update screen copy, zh-HK locales, and bundled skills for hosted creative delivery
       keeps: Existing ad accounts, campaigns, staged proposals, creative pointers, and audit events stay unchanged
 ---
 

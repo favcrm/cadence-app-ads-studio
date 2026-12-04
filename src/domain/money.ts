@@ -25,19 +25,6 @@ export function fmtMoney(minor: number | null | undefined, currency = BASE_CURRE
   })}`;
 }
 
-/**
- * Format whole-unit compact currency figures for chart axes and guardrails, e.g. 450000 -> "HK$4.5k".
- */
-export function fmtCompactMoney(minor: number, currency = BASE_CURRENCY): string {
-  const major = Math.round(minor / 100);
-  const prefix = currencyPrefix(currency);
-  if (Math.abs(major) >= 1000) {
-    const k = major / 1000;
-    return `${prefix}${Number.isInteger(k) ? k : k.toFixed(1).replace(/\.0$/, "")}k`;
-  }
-  return `${prefix}${major}`;
-}
-
 export function parseMajorToMinor(input: string): number | null {
   const trimmed = input.trim().replaceAll(",", "");
   if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return null;

@@ -25,7 +25,7 @@ All Ads Studio tables enforce `read_role: "owner"`. All list reads use `records.
 }
 ```
 - Never combine `meta_actions_json` action types with each other or with `google_conversions`. Report Meta `purchase`, `lead`, or other action types on separate lines.
-- Default outlier threshold in domain logic: `cpa_minor > 18000` (`HK$180.00`). Flag `status: "LIMITED"` campaigns alongside CPA outliers.
+- Saved metrics have no verified dates or freshness. A zero for spend, impressions, clicks, or Google conversions may be a placeholder; do not report it as measured.
 
 ### 3. `audit_events` (`append_only: true`)
 - Fields: `event_key` (immutable), `kind` (`sync` | `proposal` | `alert` | `approval`), `summary`, `summary_zh` (nullable), `occurred_at`
@@ -45,10 +45,11 @@ Discover connected tools via `find_tools` (UI), `connected_tools_list` (MCP), or
 ## Opening Ads Studio on screen (`canvas_open`)
 
 Declared navigation sections and views in `screens/ads-studio/screens.json`:
-- `overview` — 7-day summary cards, channel conversion split, spend pacing vs guardrails (`params`: `range` `7d|30d|month`, `platform` `all|meta|google`)
-- `campaigns` / `campaign_audit` — campaign table with filters and ad-set drawer (`params`: `range`, `platform`, `status` `all|ACTIVE|PAUSED|LIMITED`, `q`)
-- `campaign` — opens the campaign detail drawer for `id` (`section: "campaigns"`, `params`: `id`)
+- `overview` — saved campaign coverage and unranked preview (`params`: `range` `7d`, `platform` `all|meta|google`)
+- `campaigns` / `campaign_audit` — saved campaign table with filters and links to full-page evidence (`params`: `range` `7d`, `platform` `all|meta|google`, `status` `all|ACTIVE|PAUSED|LIMITED`, `q`)
+- `campaign` — opens full-page saved campaign evidence for `id` (`section: "campaigns"`, `params`: `id`)
 - `creatives` — Workspace Media asset pointers and copy specs
 - `accounts` — Meta/Google account connections and daily guardrails
 
 Pass `app: "ads-studio"` with `view` (or `section`) and validated `params` (plus optional `record_id` / `title`) to `canvas_open`.
+The saved range is only `7d`; for any other requested range, explain it is unavailable rather than opening the Canvas or substituting a different window.

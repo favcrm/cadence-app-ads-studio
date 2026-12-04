@@ -19,6 +19,7 @@ describe("ads-studio built screen bundle contract", () => {
     expect(decl.host_contract).toBe("screen-records.v1");
     expect(decl.entry).toBe("client.js");
     expect(decl.startup).toEqual(["runtime.js", "client.js"]);
+    expect(decl.may).toEqual(["records.call"]);
     expect(decl.operations).toEqual([
       "records.list",
       "records.show",

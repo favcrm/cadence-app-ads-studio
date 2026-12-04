@@ -7,8 +7,10 @@ import {
   type CampaignStatus,
   type Platform,
 } from "../../domain/ads";
+import { isSavedWindow } from "../../domain/campaignEvidence";
 import { AccountsTab } from "./AccountsTab";
 import { CampaignsTab } from "./CampaignsTab";
+import { CampaignWorkspace } from "./CampaignWorkspace";
 import { CreativesTab } from "./CreativesTab";
 import { DetailDrawer, type ActiveDrawer } from "./DetailDrawer";
 import { AdsLocaleProvider, useLocale } from "./locale";
@@ -64,12 +66,12 @@ function Mounted() {
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [busySeed, setBusySeed] = useState(false);
 
-  const [range, setRange] = useState("7d");
   const [platformFilter, setPlatformFilter] = useState<"all" | Platform>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | CampaignStatus>("all");
   const [search, setSearch] = useState("");
 
   const [drawer, setDrawer] = useState<ActiveDrawer | null>(null);
+  const [campaignRouteError, setCampaignRouteError] = useState(false);
   const [connectionsByPlatform, setConnectionsByPlatform] = useState<
     Partial<Record<Platform, ConnectedAssetsReply>>
   >({});
@@ -99,21 +101,22 @@ function Mounted() {
     return () => clearTimeout(timer);
   }, [snapshot]);
 
-  const paramsKey = JSON.stringify(snapshot?.route.params ?? {});
+  const routeSection = snapshot?.route.section ?? "overview";
+  const routeTargetId =
+    snapshot?.route.params.id?.trim() || snapshot?.route.record_id?.trim() || "";
+  const requestedRange = snapshot?.route.params.range;
+  const routePlatform = snapshot?.route.params.platform;
+  const routeStatus = snapshot?.route.params.status;
+  const routeSearch = snapshot?.route.params.q;
   useEffect(() => {
-    const params = snapshot?.route.params;
-    if (!params) return;
-    if (params.range && ["7d", "30d", "month"].includes(params.range)) setRange(params.range);
-    if (params.platform && ["all", "meta", "google"].includes(params.platform)) {
-      setPlatformFilter(params.platform as "all" | Platform);
-    }
-    if (params.status && ["all", "ACTIVE", "PAUSED", "LIMITED"].includes(params.status)) {
-      setStatusFilter(params.status as "all" | CampaignStatus);
-    }
-    if (typeof params.q === "string") {
-      setSearch(params.q);
-    }
-  }, [paramsKey]);
+    setPlatformFilter(routePlatform === "meta" || routePlatform === "google" ? routePlatform : "all");
+    setStatusFilter(
+      routeStatus === "ACTIVE" || routeStatus === "PAUSED" || routeStatus === "LIMITED"
+        ? routeStatus
+        : "all",
+    );
+    setSearch(routeSearch ?? "");
+  }, [routeSection, routeTargetId, requestedRange, routePlatform, routeStatus, routeSearch]);
 
   const refresh = useCallback(async () => {
     if (!snapshot) return;
@@ -126,8 +129,9 @@ function Mounted() {
     }
   }, [snapshot?.scope.installId, snapshot?.scope.digest]);
 
+  const canReadConnections = !canvas && snapshot?.actions.includes("connections.assets") === true;
   const loadAllConnections = useCallback(async () => {
-    if (!snapshot || canvas || !snapshot.actions.includes("connections.assets")) return;
+    if (!snapshot || !canReadConnections) return;
     if (connectionsInFlightRef.current) return connectionsInFlightRef.current;
 
     const run = (async () => {
@@ -153,44 +157,37 @@ function Mounted() {
       connectionsInFlightRef.current = null;
     });
     return connectionsInFlightRef.current;
-  }, [snapshot?.scope.installId, snapshot?.scope.digest, canvas, snapshot?.actions]);
+  }, [snapshot?.scope.installId, snapshot?.scope.digest, canReadConnections]);
 
-  const hasSnapshot = snapshot !== null;
   useEffect(() => {
-    if (!hasSnapshot) return;
-    void refresh().then(() => void loadAllConnections());
-  }, [hasSnapshot, refresh, loadAllConnections]);
+    void refresh();
+  }, [refresh]);
 
-  const routeTargetId =
-    snapshot?.route.params?.id?.trim() || snapshot?.route.record_id?.trim() || "";
-  const routeSection = snapshot?.route.section ?? "overview";
+  // Saved review only reads workspace records. Provider inventories are
+  // needed for Accounts and the empty Overview setup, not campaign links.
+  const needsAccountDiscovery = routeSection === "accounts" ||
+    (routeSection === "overview" && data?.accounts.length === 0 && data.campaigns.length === 0);
   useEffect(() => {
-    if (!data || !routeTargetId) return;
+    if (needsAccountDiscovery) void loadAllConnections();
+  }, [needsAccountDiscovery, loadAllConnections]);
+
+  useEffect(() => {
+    if (!data || !routeTargetId || routeSection !== "creatives") return;
     const targetKey = `${routeSection}:${routeTargetId}`;
     if (openedRouteTarget.current === targetKey) return;
-    if (routeSection === "campaigns") {
-      const found = data.campaigns.find(
-        (c) => c.id === routeTargetId || c.profile.campaign_key === routeTargetId,
-      );
-      if (found) {
-        openedRouteTarget.current = targetKey;
-        setDrawer({ kind: "campaign", record: found });
-      }
-    } else if (routeSection === "creatives") {
-      const found = data.assets.find(
-        (a) => a.id === routeTargetId || a.profile.asset_key === routeTargetId,
-      );
-      if (found) {
-        openedRouteTarget.current = targetKey;
-        setDrawer({ kind: "asset", record: found });
-      }
+    const found = data.assets.find(
+      (a) => a.id === routeTargetId || a.profile.asset_key === routeTargetId,
+    );
+    if (found) {
+      openedRouteTarget.current = targetKey;
+      setDrawer({ kind: "asset", record: found });
     }
   }, [data, routeSection, routeTargetId]);
 
   // Read `p.connect_provider` as a one-time OAuth return focus hint and clear it cleanly.
   const connectProviderParam = snapshot?.route.params?.connect_provider;
   useEffect(() => {
-    if (!snapshot || !connectProviderParam) return;
+    if (!snapshot || !connectProviderParam || routeSection !== "accounts") return;
     const focus = connectProviderToPlatform(connectProviderParam);
     const nextParams = { ...(snapshot.route.params ?? {}) };
     delete nextParams.connect_provider;
@@ -211,7 +208,7 @@ function Mounted() {
     }).finally(() => {
       if (focus) void loadAllConnections();
     });
-  }, [connectProviderParam, snapshot?.scope.installId, loadAllConnections]);
+  }, [connectProviderParam, routeSection, snapshot?.scope.installId, loadAllConnections]);
 
   // Pre-select sole selectable account per newly loaded platform (never auto-saving)
   // and detect cancelled/incomplete OAuth returns without clearing saved or draft choices.
@@ -263,7 +260,51 @@ function Mounted() {
     actions.includes("records.batch");
   const canConnect = !canvas && actions.includes("connections.connect");
 
-  const activeParams = Object.entries(route.params ?? {});
+  const campaignTarget = route.record_id || route.params?.id?.trim();
+  const selectedCampaign = route.section === "campaigns" && campaignTarget
+    ? data?.campaigns.find((row) => row.id === campaignTarget) ??
+      (!route.record_id ? data?.campaigns.find((row) => row.profile.campaign_key === campaignTarget) : undefined)
+    : undefined;
+  const navigateReview = async (
+    section: "overview" | "campaigns" | "accounts",
+    id: string | null = null,
+    mode?: "saved" | "brief",
+  ) => {
+    const params: Record<string, string> = {};
+    const range = mode === "saved" ? "7d" : requestedRange;
+    if (range) params.range = range;
+    if (platformFilter !== "all") params.platform = platformFilter;
+    if (section === "campaigns") {
+      if (statusFilter !== "all") params.status = statusFilter;
+      const query = search.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "").trim();
+      if (query) params.q = query;
+    }
+    setCampaignRouteError(false);
+    try {
+      // Commit local list filters to the current history entry before pushing
+      // a detail view. Browser Back must restore that list, not its initial URL.
+      if (
+        section === "campaigns" && id && route.section === "campaigns" && !campaignTarget &&
+        (params.platform !== route.params.platform ||
+          params.status !== route.params.status || params.q !== route.params.q)
+      ) {
+        await patchRoute({ params, replace: true });
+      }
+      // The Board's short record field is narrower than hosted storage.
+      // `p.id` carries longer record IDs.
+      const recordId = id && /^[a-z0-9_-]{1,64}$/.test(id) ? id : null;
+      if (id && !recordId) params.id = id;
+      if (mode === "brief") params.investigation = "brief";
+      await patchRoute({
+        section,
+        view: "list",
+        record_id: recordId,
+        ...(Object.keys(params).length || Object.keys(route.params).length ? { params } : {}),
+      });
+    } catch {
+      setCampaignRouteError(true);
+    }
+  };
 
   return (
     <main className={`app-outlet ads ${canvas ? "ads-canvas" : ""}`}>
@@ -272,6 +313,7 @@ function Mounted() {
           <h2 className="text-section" style={{ margin: 0 }} data-outlet-heading>
             {t("Ads Studio")}
           </h2>
+          {canvas && <span className="text-micro text-ink-400">{t("Read-only Canvas")}</span>}
         </div>
         <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
           <Button size="sm" onClick={() => void refresh()}>
@@ -280,15 +322,8 @@ function Mounted() {
         </div>
       </div>
 
-      {canvas && activeParams.length > 0 && (
-        <div className="ads-route-params">
-          <span>{t("Read-only canvas view · route params active:")}</span>
-          {activeParams.map(([k, v]) => (
-            <span key={k} className="ads-scope-tag">
-              p.{k}={v}
-            </span>
-          ))}
-        </div>
+      {campaignRouteError && (
+        <ErrorNotice>{t("Could not change the reporting view.")}</ErrorNotice>
       )}
 
       {loadErr ? (
@@ -305,10 +340,13 @@ function Mounted() {
               connectionsByPlatform={connectionsByPlatform}
               canWrite={canWrite}
               seeding={busySeed}
-              range={range}
+              requestedRange={requestedRange}
               platformFilter={platformFilter}
-              onRangeChange={setRange}
-              onPlatformChange={setPlatformFilter}
+              onPlatformChange={(platform) => {
+                setCampaignRouteError(false);
+                void patchRoute({ params: { ...route.params, platform }, replace: true })
+                  .catch(() => setCampaignRouteError(true));
+              }}
               onSeedStarter={async () => {
                 setBusySeed(true);
                 try {
@@ -325,22 +363,42 @@ function Mounted() {
                 setConnectNotice(null);
                 void patchRoute({ section: "accounts", view: "list", record_id: null });
               }}
-              onGoSection={(section) => void patchRoute({ section, view: "list", record_id: null })}
-              onInspectCampaign={(id) => {
-                const found = data.campaigns.find((c) => c.id === id);
-                if (found) setDrawer({ kind: "campaign", record: found });
-              }}
+              onGoSection={(section) => navigateReview(section)}
+              onOpenCampaign={(id) => navigateReview("campaigns", id)}
+              onPrepareInvestigation={(id) => navigateReview("campaigns", id, "brief")}
+              onShowSaved={() => navigateReview("overview", null, "saved")}
             />
           )}
 
-          {route.section === "campaigns" && (
+          {route.section === "campaigns" && campaignTarget && (
+            <CampaignWorkspace
+              campaign={selectedCampaign}
+              accounts={data.accounts}
+              auditEvents={data.auditEvents}
+              range={requestedRange}
+              briefOpen={route.params?.investigation === "brief"}
+              onShowSaved={() => navigateReview("campaigns", selectedCampaign?.id, "saved")}
+              onPrepareBrief={() => navigateReview("campaigns", selectedCampaign?.id, "brief")}
+              onCloseBrief={() => navigateReview("campaigns", selectedCampaign?.id)}
+              onBack={() => navigateReview("campaigns")}
+            />
+          )}
+
+          {route.section === "campaigns" && !campaignTarget && !isSavedWindow(requestedRange) && (
+            <div className="ads-inset">
+              <p>{t("The requested range is unavailable in the saved snapshot.")}</p>
+              <div><Button size="sm" onClick={() => navigateReview("campaigns", null, "saved")}>{t("Show saved 7-day data")}</Button></div>
+            </div>
+          )}
+
+          {route.section === "campaigns" && !campaignTarget && isSavedWindow(requestedRange) && (
             <CampaignsTab
               campaigns={data.campaigns}
               accounts={data.accounts}
               search={search}
               platformFilter={platformFilter}
               statusFilter={statusFilter}
-              onSearchChange={setSearch}
+              onSearchChange={(query) => setSearch(query.slice(0, 200))}
               onPlatformChange={setPlatformFilter}
               onStatusChange={setStatusFilter}
               onClearFilters={() => {
@@ -348,10 +406,7 @@ function Mounted() {
                 setPlatformFilter("all");
                 setStatusFilter("all");
               }}
-              onInspectCampaign={(id) => {
-                const found = data.campaigns.find((c) => c.id === id);
-                if (found) setDrawer({ kind: "campaign", record: found });
-              }}
+              onInspectCampaign={(id) => navigateReview("campaigns", id)}
             />
           )}
 
@@ -540,7 +595,6 @@ function Mounted() {
             <DetailDrawer
               drawer={drawer}
               accounts={data.accounts}
-              auditEvents={data.auditEvents}
               canConnect={canConnect}
               onConnectPlatform={async (platform) => {
                 await connectAdPlatform(scope, platform, "accounts");
