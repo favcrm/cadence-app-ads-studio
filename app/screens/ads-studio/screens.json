@@ -16,8 +16,8 @@
     {
       "name": "client.js",
       "media_type": "text/javascript",
-      "size": 198096,
-      "sha256": "sha256:ec7d88f060cd57e6f9d38574dfb4c12a286a381763fdf696a4640060007429c5"
+      "size": 198278,
+      "sha256": "sha256:7d1e0abd54b7bcbd98784e99cec11dc912b81029f30b43a7c3e5ad6c40596294"
     },
     {
       "name": "ads-studio.css",
@@ -27,7 +27,7 @@
     }
   ],
   "provenance": {
-    "source_digest": "sha256:fca1e1f3d0a0034c1ada1f7cb6b3f8578a3e18fe3a183049fd2c22fb53f1f019",
+    "source_digest": "sha256:39271c06da422d40cbb002cb62ec3365fc100f7e0bcd158f3698b81ab795398c",
     "sdk_digest": "sha256:fd65c974511e63b3996e9fa7e438fb4e39df5f508d11636116ef150fcc123e35",
     "toolchain_digest": "sha256:e21cfc8222db408abe6ba5a482520639d9cf4b96481c19aff4b4246af8a65e42"
   },
