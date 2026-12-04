@@ -65,9 +65,11 @@ describe("campaign evidence and guardrails", () => {
       dates: null,
       comparison: null,
       report_receipt: null,
-      coverage: { ads: "unavailable", crm_linked_enquiries: "unavailable" },
+      coverage: { ad_sets: "unavailable", ads: "unavailable", crm_linked_enquiries: "unavailable", freshness: "unverified" },
     });
     expect(scope?.metric_definition).toContain("not CRM-verified enquiries or WhatsApp-only outcomes");
+    expect(scope?.coverage.delivery_metrics).toContain("may be placeholders");
+    expect(scope?.coverage.delivery_metrics).toContain("not live or verified complete");
     expect(savedInvestigationScope(campaign, otherPlatform, "7d")).toBeNull();
     expect(savedInvestigationScope(campaign, undefined, "7d")).toBeNull();
     for (const range of ["3d", "30d", "month", "unknown"]) {

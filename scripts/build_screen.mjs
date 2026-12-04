@@ -240,7 +240,7 @@ const decl = {
     toolchain_digest: `sha256:${hash(JSON.stringify(env.pin.toolchain))}`,
   },
   host_contract: "screen-records.v1",
-  may: ["records.call", "records.slot"],
+  may: ["records.call"],
   tools: {},
   operations,
   navigation,

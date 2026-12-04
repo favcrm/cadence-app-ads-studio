@@ -14,11 +14,11 @@ listing:
   icon: assets/ads-studio.svg
   publisher:
     name: Cadence
-  about: Ads Studio brings Meta Ads and Google Ads campaigns into one Cadence workspace. Connect ad platforms directly from the Accounts tab, toggle enabled or disabled accounts, track daily spend limits, sync live 7-day spend and split conversions, spot CPA outliers, stage real Meta/Google budget and status mutations through Cadence Home approval cards, check CJK half-width Google RSA and Meta ad copy rules, and deliver creatives via signed Workspace Files URLs or YouTube video IDs.
+  about: Ads Studio brings Meta Ads and Google Ads campaigns into one Cadence workspace. Connect ad platforms directly from the Accounts tab, toggle enabled or disabled accounts, track daily spend limits, and review saved 7-day campaign evidence with separate conversions. Exact report dates and freshness are unverified. Copy a brief for manual read-only review in chat. Existing connected-tool changes remain subject to Cadence Home approval, and creative pointers are stored in Workspace Files.
   can:
     - Connect Meta Ads and Google Ads platforms directly and toggle enabled or disabled accounts
     - Track Meta Ads and Google Ads campaigns with separate conversion reporting
-    - Enforce daily spend limits and highlight high-CPA outliers
+    - Review daily spend guardrails and saved campaign evidence
     - Stage live campaign and ad-set changes directly in Cadence Home for owner approval
     - Store image and video pointers linked to Workspace Files
   screenshots: []
@@ -36,8 +36,8 @@ listing:
   changes:
     - version: '0.9.0'
       notes:
-        - Review a saved Meta campaign and request an owner-confirmed read-only specialist investigation when available
-        - Keep the saved-evidence investigation brief available as a manual fallback
+        - Review saved 7-day campaign evidence with missing data shown explicitly; exact dates and freshness are unverified
+        - Copy a saved-evidence brief to paste manually into chat for read-only review
       keeps: Existing ad accounts, campaigns, historical proposals rows, creative pointers, and audit events stay intact
     - version: '0.8.0'
       notes:

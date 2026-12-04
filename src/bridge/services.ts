@@ -88,12 +88,7 @@ export const CALL_FIELDS: Record<keyof CallArgs, readonly string[]> = {
   "screen.route.patch": ["section", "view", "record_id", "segment_id", "params", "replace"],
 };
 
-export const SLOT_FIELDS = {
-  "ads.investigation.start": ["campaign_id"],
-} as const;
-export const ADS_INVESTIGATION_SLOT = "ads.investigation.start" satisfies keyof typeof SLOT_FIELDS;
-
-export const OPERATIONS = [...Object.keys(CALL_FIELDS), ...Object.keys(SLOT_FIELDS)];
+export const OPERATIONS = Object.keys(CALL_FIELDS);
 export const WRITES: readonly string[] = ["records.create", "records.update", "records.batch"];
 export const isWrite = (verb: string): boolean => WRITES.includes(verb);
 

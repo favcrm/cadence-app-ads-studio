@@ -38,9 +38,12 @@ export function savedInvestigationScope(
     report_receipt: null,
     coverage: {
       campaign: "saved_record_only",
-      ad_sets: c.ad_sets_json.length > 0 ? "saved_summaries_only" : "unavailable",
+      delivery_metrics: "Zero spend, impressions, or clicks may be placeholders and are unavailable; positive saved values are not live or verified complete.",
+      outcomes: "Explicit Meta action entries are retained separately. A Google conversion zero does not establish tracking completeness when delivery is unknown.",
+      ad_sets: "unavailable",
       ads: "unavailable",
       crm_linked_enquiries: "unavailable",
+      freshness: "unverified",
     },
     metric_definition: c.platform === "meta"
       ? "Meta action types are separate platform-reported counts; messaging starts are not CRM-verified enquiries or WhatsApp-only outcomes."

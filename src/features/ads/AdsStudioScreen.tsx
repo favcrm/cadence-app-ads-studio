@@ -2,7 +2,6 @@ import { Button, ErrorNotice, Loading } from "@cadence/screen-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { patchRoute } from "../../bridge/route";
 import { scopeError, useCanvasReadOnly, useScope } from "../../bridge/scope";
-import { ADS_INVESTIGATION_SLOT } from "../../bridge/services";
 import {
   validateAccountInput,
   type CampaignStatus,
@@ -14,7 +13,6 @@ import { CampaignsTab } from "./CampaignsTab";
 import { CampaignWorkspace } from "./CampaignWorkspace";
 import { CreativesTab } from "./CreativesTab";
 import { DetailDrawer, type ActiveDrawer } from "./DetailDrawer";
-import { InvestigationProvider } from "./InvestigationAction";
 import { AdsLocaleProvider, useLocale } from "./locale";
 import { OverviewTab } from "./OverviewTab";
 import {
@@ -53,7 +51,7 @@ export default function AdsStudioScreen() {
   if (snapshot) locale.current = snapshot.presentationLocale;
   return (
     <AdsLocaleProvider locale={locale.current} canvas={canvas}>
-      <InvestigationProvider><Mounted /></InvestigationProvider>
+      <Mounted />
     </AdsLocaleProvider>
   );
 }
@@ -254,7 +252,6 @@ function Mounted() {
     actions.includes("records.update") &&
     actions.includes("records.batch");
   const canConnect = !canvas && actions.includes("connections.connect");
-  const investigationScope = !canvas && actions.includes(ADS_INVESTIGATION_SLOT) ? scope : undefined;
 
   const requestedRange = route.params?.range;
   const activeParams = Object.entries(route.params ?? {}).filter(([key]) => key !== "investigation");
@@ -263,7 +260,7 @@ function Mounted() {
     ? data?.campaigns.find((row) => row.id === campaignTarget) ??
       (!route.record_id ? data?.campaigns.find((row) => row.profile.campaign_key === campaignTarget) : undefined)
     : undefined;
-  const navigateReview = (
+  const navigateReview = async (
     section: "overview" | "campaigns" | "accounts",
     id: string | null = null,
     mode?: "saved" | "brief",
@@ -274,21 +271,34 @@ function Mounted() {
     if (platformFilter !== "all") params.platform = platformFilter;
     if (section === "campaigns") {
       if (statusFilter !== "all") params.status = statusFilter;
-      const query = search.trim();
+      const query = search.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "").trim();
       if (query) params.q = query;
     }
-    const recordId = id && /^[a-z0-9_-]{1,64}$/.test(id) ? id : null;
-    if (id && !recordId) params.id = id;
-    if (mode === "brief") params.investigation = "brief";
     setCampaignRouteError(false);
-    // The Board's short record field is narrower than hosted storage. `p.id`
-    // carries longer record IDs; omit params only when nothing needs clearing.
-    void patchRoute({
-      section,
-      view: "list",
-      record_id: recordId,
-      ...(Object.keys(params).length || Object.keys(route.params).length ? { params } : {}),
-    }).catch(() => setCampaignRouteError(true));
+    try {
+      // Commit local list filters to the current history entry before pushing
+      // a detail view. Browser Back must restore that list, not its initial URL.
+      if (
+        section === "campaigns" && id && route.section === "campaigns" && !campaignTarget &&
+        (params.platform !== route.params.platform ||
+          params.status !== route.params.status || params.q !== route.params.q)
+      ) {
+        await patchRoute({ params, replace: true });
+      }
+      // The Board's short record field is narrower than hosted storage.
+      // `p.id` carries longer record IDs.
+      const recordId = id && /^[a-z0-9_-]{1,64}$/.test(id) ? id : null;
+      if (id && !recordId) params.id = id;
+      if (mode === "brief") params.investigation = "brief";
+      await patchRoute({
+        section,
+        view: "list",
+        record_id: recordId,
+        ...(Object.keys(params).length || Object.keys(route.params).length ? { params } : {}),
+      });
+    } catch {
+      setCampaignRouteError(true);
+    }
   };
 
   return (
@@ -334,7 +344,6 @@ function Mounted() {
               connectionsByPlatform={connectionsByPlatform}
               canWrite={canWrite}
               seeding={busySeed}
-              investigationScope={investigationScope}
               requestedRange={requestedRange}
               platformFilter={platformFilter}
               onPlatformChange={(platform) => {
@@ -371,7 +380,6 @@ function Mounted() {
               accounts={data.accounts}
               auditEvents={data.auditEvents}
               range={requestedRange}
-              investigationScope={investigationScope}
               briefOpen={route.params?.investigation === "brief"}
               onShowSaved={() => navigateReview("campaigns", selectedCampaign?.id, "saved")}
               onPrepareBrief={() => navigateReview("campaigns", selectedCampaign?.id, "brief")}
@@ -394,7 +402,7 @@ function Mounted() {
               search={search}
               platformFilter={platformFilter}
               statusFilter={statusFilter}
-              onSearchChange={setSearch}
+              onSearchChange={(query) => setSearch(query.slice(0, 200))}
               onPlatformChange={setPlatformFilter}
               onStatusChange={setStatusFilter}
               onClearFilters={() => {

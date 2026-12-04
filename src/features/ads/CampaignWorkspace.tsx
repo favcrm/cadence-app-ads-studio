@@ -1,6 +1,5 @@
-import { Button, DataTable, Detail, EmptyState } from "@cadence/screen-ui";
+import { Button, Detail, EmptyState } from "@cadence/screen-ui";
 import { useEffect, useRef } from "react";
-import type { DisplayScope } from "../../bridge/scope";
 import type {
   AdAccountProfile,
   AdCampaignProfile,
@@ -9,7 +8,6 @@ import type {
 } from "../../domain/ads";
 import { isSavedWindow, linkedCampaignAccount, savedInvestigationScope } from "../../domain/campaignEvidence";
 import { fmtMoney } from "../../domain/money";
-import { InvestigationAction } from "./InvestigationAction";
 import { InvestigationBrief } from "./InvestigationBrief";
 import { useLocale } from "./locale";
 import { campaignStatusLabel, StatusPill, statusTone } from "./StatusPill";
@@ -19,7 +17,6 @@ export function CampaignWorkspace({
   accounts,
   auditEvents,
   range,
-  investigationScope,
   briefOpen,
   onPrepareBrief,
   onCloseBrief,
@@ -30,14 +27,13 @@ export function CampaignWorkspace({
   accounts: readonly StoredRecord<AdAccountProfile>[];
   auditEvents: readonly StoredRecord<AuditEventProfile>[];
   range: string | undefined;
-  investigationScope?: DisplayScope | undefined;
   briefOpen: boolean;
   onPrepareBrief: () => void;
   onCloseBrief: () => void;
   onShowSaved: () => void;
   onBack: () => void;
 }) {
-  const { locale, t } = useLocale();
+  const { locale, canvas, t } = useLocale();
   const title = useRef<HTMLHeadingElement>(null);
   const recordId = campaign?.id;
 
@@ -80,15 +76,13 @@ export function CampaignWorkspace({
             { key: "objective", term: t("Objective"), value: c.objective },
             { key: "budget", term: t("Budget/d"), value: <span className="num">{money(c.daily_budget_minor)}</span> },
           ]} />
-          {briefOpen ? (
+          {!canvas && briefOpen ? (
             <InvestigationBrief
               key={recordId}
               scope={campaign ? savedInvestigationScope(campaign, accountRecord, range) : null}
               onClose={onCloseBrief}
             />
-          ) : savedRange && account && recordId && c.platform === "meta" && investigationScope ? (
-            <InvestigationAction key={recordId} scope={investigationScope} campaignId={recordId} />
-          ) : savedRange && account ? (
+          ) : !canvas && savedRange && account ? (
             <div className="ads-toolbar">
               <Button size="sm" onClick={onPrepareBrief}>{t("Prepare investigation")}</Button>
               <span className="text-label text-ink-400">{t("Saved-evidence brief only")}</span>
@@ -108,34 +102,34 @@ export function CampaignWorkspace({
             ) : (
               <>
                 <p className="text-label text-ink-400" style={{ margin: 0 }}>
-                  {t("Exact dates are not saved. Use a dated report to compare periods.")}
+                  {t("Exact dates and freshness are unverified. Saved values are not live or verified complete. Zero spend, impressions, and clicks may be placeholders and are unavailable.")}
                 </p>
                 <dl className="ads-campaign-kpis">
                   <div className="ads-campaign-kpi">
                     <dt className="text-micro text-ink-500">{t("7d Spend")}</dt>
-                    <dd className="num">{money(c.spend_7d_minor)}</dd>
+                    <dd className="num">{c.spend_7d_minor > 0 ? money(c.spend_7d_minor) : t("Not available")}</dd>
                   </div>
                   <div className="ads-campaign-kpi">
                     <dt className="text-micro text-ink-500">{t("Clicks & CTR")}</dt>
                     <dd className="num">
-                      {c.clicks_7d.toLocaleString(locale)}
-                      {c.impressions_7d > 0 ? ` (${((c.clicks_7d / c.impressions_7d) * 100).toFixed(2)}%)` : " (—)"}
+                      {c.clicks_7d > 0 ? c.clicks_7d.toLocaleString(locale) : t("Not available")}
+                      {c.clicks_7d > 0 && c.impressions_7d > 0 ? ` (${((c.clicks_7d / c.impressions_7d) * 100).toFixed(2)}%)` : ""}
                     </dd>
                   </div>
                   <div className="ads-campaign-kpi">
                     <dt className="text-label text-ink-400">{t("Impressions")}</dt>
-                    <dd className="num">{c.impressions_7d.toLocaleString(locale)}</dd>
+                    <dd className="num">{c.impressions_7d > 0 ? c.impressions_7d.toLocaleString(locale) : t("Not available")}</dd>
                   </div>
                   <div className="ads-campaign-kpi">
                     <dt className="text-micro text-ink-500">{t("CPA")}</dt>
-                    <dd className="num">{money(c.cpa_minor)}</dd>
+                    <dd className="num">{c.spend_7d_minor > 0 && c.cpa_minor !== null && c.cpa_minor > 0 ? money(c.cpa_minor) : t("Not available")}</dd>
                   </div>
                 </dl>
                 {c.platform === "google" ? (
                   <Detail items={[{
                     key: "conversions",
                     term: t("Conversions"),
-                    value: <span className="num">{c.google_conversions?.toLocaleString(locale) ?? "—"}</span>,
+                    value: <span className="num">{c.google_conversions !== null && (c.google_conversions > 0 || (c.spend_7d_minor > 0 && c.impressions_7d > 0 && c.clicks_7d > 0)) ? c.google_conversions.toLocaleString(locale) : t("Not available")}</span>,
                   }]} />
                 ) : (
                   <div className="ads-title-stack">
@@ -161,33 +155,7 @@ export function CampaignWorkspace({
               </>
             )}
           </section>
-          {savedRange && (
-            <section className="ads-inset" aria-labelledby="campaign-ad-sets">
-              <h4 id="campaign-ad-sets" className="text-cardtitle" style={{ margin: 0 }}>{t("Ad Sets / Groups")}</h4>
-              {c.ad_sets_json.length === 0 ? (
-                <p className="text-label text-ink-400" style={{ margin: 0 }}>
-                  {t("This campaign sync captures campaign settings and 7-day metrics. Ad sets, ad groups, and individual ads are not imported yet.")}
-                </p>
-              ) : (
-                <>
-                  <p className="text-label text-ink-400" style={{ margin: 0 }}>
-                    {t("These are saved summaries. Individual ads are not available.")}
-                  </p>
-                  <DataTable
-                    label={t("Ad Sets / Groups")}
-                    rows={c.ad_sets_json}
-                    rowKey={(_, index) => index}
-                    columns={[
-                      { key: "name", header: t("Name"), cell: (row) => row.name },
-                      { key: "status", header: t("Status"), cell: (row) => <StatusPill tone={statusTone(row.status)}>{t(campaignStatusLabel(row.status))}</StatusPill> },
-                      { key: "budget", header: t("Budget/d"), cellClassName: "ads-num-col num", cell: (row) => money(row.budgetMinor) },
-                      { key: "spend", header: t("7d Spend"), cellClassName: "ads-num-col num", cell: (row) => money(row.spendMinor) },
-                    ]}
-                  />
-                </>
-              )}
-            </section>
-          )}
+          <p className="text-label text-ink-400">{t("Ad sets, ad groups, and individual ads are unavailable in this view.")}</p>
           {auditEvents.length > 0 && (
             <details className="ads-inset ads-campaign-audit">
               <summary className="text-cardtitle">{t("Workspace audit log")}</summary>

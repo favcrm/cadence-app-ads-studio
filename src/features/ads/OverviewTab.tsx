@@ -1,5 +1,4 @@
 import { Button, EmptyState, Select } from "@cadence/screen-ui";
-import type { DisplayScope } from "../../bridge/scope";
 import {
   isStarterDataset,
   type AdAccountProfile,
@@ -9,7 +8,6 @@ import {
   type StoredRecord,
 } from "../../domain/ads";
 import { isSavedWindow, linkedCampaignAccount } from "../../domain/campaignEvidence";
-import { InvestigationAction } from "./InvestigationAction";
 import { useLocale } from "./locale";
 import type { ConnectedAssetsReply } from "./records";
 import { campaignStatusLabel, StatusPill, statusTone } from "./StatusPill";
@@ -23,7 +21,6 @@ export function OverviewTab({
   connectionsByPlatform,
   canWrite,
   seeding,
-  investigationScope,
   requestedRange,
   platformFilter,
   onPlatformChange,
@@ -41,7 +38,6 @@ export function OverviewTab({
   connectionsByPlatform: Partial<Record<Platform, ConnectedAssetsReply>>;
   canWrite: boolean;
   seeding: boolean;
-  investigationScope?: DisplayScope | undefined;
   requestedRange: string | undefined;
   platformFilter: "all" | Platform;
   onPlatformChange: (next: "all" | Platform) => void;
@@ -71,8 +67,8 @@ export function OverviewTab({
     <div className="ads-decision-overview">
       <header className="ads-row-between">
         <div className="ads-title-stack">
-          <span className="text-label text-ink-400">{t("Decision workspace")}</span>
-          <h3 className="ads-campaign-title">{t("What needs attention?")}</h3>
+          <span className="text-label text-ink-400">{t("Saved campaign evidence")}</span>
+          <h3 className="ads-campaign-title">{t("Campaign overview")}</h3>
         </div>
         {sample && <StatusPill tone="info">{t("Sample workspace")}</StatusPill>}
       </header>
@@ -80,13 +76,13 @@ export function OverviewTab({
       <div className="ads-decision-grid">
         <section className="ads-card ads-report-gap" aria-labelledby="ads-attention-title">
           <div className="ads-row-between">
-            <h4 className="text-cardtitle" id="ads-attention-title">{t("Needs attention")}</h4>
+            <h4 className="text-cardtitle" id="ads-attention-title">{t("Saved campaign records")}</h4>
             <StatusPill tone="warn">{t("Reporting gap")}</StatusPill>
           </div>
           <div className="ads-title-stack">
-            <strong>{t("Get comparable evidence before changing spend")}</strong>
+            <strong>{t("Saved data is not a live report")}</strong>
             <p className="text-secondary text-ink-400">
-              {t("A spend review needs two comparable, completed windows. Saved records cannot tell whether the sample is too small or whether tracking is missing.")}
+              {t("Exact dates and freshness are unverified. Individual ads are unavailable.")}
             </p>
           </div>
           <div className="ads-toolbar">
@@ -98,9 +94,9 @@ export function OverviewTab({
         <section className="ads-card" aria-labelledby="ads-coverage-title">
           <h4 className="text-cardtitle" id="ads-coverage-title">{t("Reporting coverage")}</h4>
           <dl className="ads-coverage-list">
-            <div><dt>{t("7 completed days vs previous 7")}</dt><dd>{t("Comparison unavailable")}</dd></div>
-            <div><dt>{t("3-day pulse")}</dt><dd>{t("No qualified report")}</dd></div>
-            <div><dt>{t("30-day context")}</dt><dd>{t("No qualified report")}</dd></div>
+            <div><dt>{t("Saved seven-day campaign snapshot")}</dt><dd>{t("Dates and freshness unverified")}</dd></div>
+            <div><dt>{t("Other date ranges")}</dt><dd>{t("Not available")}</dd></div>
+            <div><dt>{t("Individual ads")}</dt><dd>{t("Not available")}</dd></div>
           </dl>
           <p className="text-label text-ink-400">
             {campaigns.length > 0
@@ -159,16 +155,11 @@ export function OverviewTab({
                         <StatusPill tone={statusTone(c.status)}>{t(campaignStatusLabel(c.status))}</StatusPill>
                       </div>
                       <p className="text-label text-ink-400">{platformLabel(c.platform)} · {account?.display_name ?? t("Account link unavailable")}</p>
-                      {c.status === "LIMITED" && <p className="text-label text-ink-300">{t("Check delivery before judging performance.")}</p>}
                       {missingOutcome && <p className="text-label text-ink-400">{t("Outcome counts were not saved; this is not zero results.")}</p>}
                     </div>
                     <div className="ads-toolbar">
                       <Button size="sm" onClick={() => onOpenCampaign(row.id)}>{t("Open evidence")}</Button>
-                      {account && (c.platform === "meta" && investigationScope ? (
-                        <InvestigationAction scope={investigationScope} campaignId={row.id} />
-                      ) : (
-                        <Button size="sm" onClick={() => onPrepareInvestigation(row.id)}>{t("Prepare investigation")}</Button>
-                      ))}
+                      {!canvas && account && <Button size="sm" onClick={() => onPrepareInvestigation(row.id)}>{t("Prepare investigation")}</Button>}
                     </div>
                   </li>
                 );

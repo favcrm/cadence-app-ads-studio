@@ -23,9 +23,6 @@ const VIEW_PRESETS: Record<string, { section: SectionId; params: Record<string, 
     section: "campaigns",
     params: { range: "7d", platform: "meta", status: "LIMITED" },
   },
-  investigation_blocked: { section: "overview", params: {} },
-  investigation_stale: { section: "overview", params: {} },
-  investigation_unknown: { section: "overview", params: {} },
   overview_range: {
     section: "overview",
     params: { range: "30d", platform: "google" },
@@ -98,8 +95,6 @@ const selView = document.getElementById("sel-view") as HTMLSelectElement;
 const btnTheme = document.getElementById("btn-theme") as HTMLButtonElement;
 const btnLocale = document.getElementById("btn-locale") as HTMLButtonElement;
 const btnReset = document.getElementById("btn-reset") as HTMLButtonElement;
-const investigationDialog = document.querySelector<HTMLDialogElement>("#pv-investigation")!;
-const investigationScope = document.getElementById("pv-investigation-scope")!;
 
 function tableRows(name?: unknown): StoredRow[] | null {
   const key = typeof name === "string" && name.length > 0 ? name : "ad_accounts";
@@ -174,7 +169,6 @@ function pushScreen(): void {
       "connections.connect",
       "connections.ads.campaigns",
       "screen.route.patch",
-      ...(!state.canvas ? ["ads.investigation.start"] : []),
     ],
     presentation_locale: state.locale,
     route: {
@@ -204,40 +198,6 @@ function failReply(id: string, code: string, text: string): void {
   state.port?.postMessage({ v: 2, op: "reply", id, ok: false, refusal: { code, text } });
 }
 
-function handleInvestigation(port: MessagePort, id: string, verb: unknown, args: Record<string, unknown>): void {
-  const refuse = (code: string, text: string) =>
-    port.postMessage({ v: 2, op: "slot-state", id, state: "refused", refusal: { code, text } });
-  if (state.canvas || verb !== "ads.investigation.start" || Object.keys(args).length !== 1) {
-    return refuse("forbidden", "Investigation is not available in this preview surface.");
-  }
-  const campaign = tableRows("ad_campaigns")?.find(row => row.id === args.campaign_id)?.profile;
-  const account = tableRows("ad_accounts")?.find(row => row.profile.account_key === campaign?.account_key)?.profile;
-  if (campaign?.platform !== "meta" || !account) return refuse("not_found", "No matching synthetic Meta campaign.");
-  if (selView.value === "investigation_blocked") {
-    return refuse("report_unavailable", "A qualified Meta report for this campaign is unavailable.");
-  }
-  if (investigationDialog.open) return refuse("busy", "Finish reviewing the current request.");
-  investigationScope.textContent = `${account.display_name} · ${campaign.name} · 2026-11-25 to 2026-12-01 · ads-specialist`;
-  investigationDialog.returnValue = "";
-  investigationDialog.addEventListener("close", () => {
-    if (port !== state.port || state.canvas || investigationDialog.returnValue !== "confirm") {
-      return refuse("cancelled", "Cancelled. No investigation started.");
-    }
-    if (selView.value === "investigation_stale") {
-      return refuse("facts_changed", "That changed. Refresh before trying again.");
-    }
-    if (selView.value === "investigation_unknown") {
-      return refuse("uncertain", "The synthetic investigation outcome is uncertain.");
-    }
-    port.postMessage({
-      v: 2, op: "slot-state", id, state: "done", data: {
-        message: "msg-ads-synthetic", alias: "ads-specialist", state: "queued",
-        mode: "read_only", report_receipt: "usage-ads-synthetic",
-      },
-    });
-  }, { once: true });
-  investigationDialog.showModal();
-}
 
 function handleCall(id: string, verb: string, args: Record<string, unknown>): void {
   if (verb === "screen.route.patch") {
@@ -539,9 +499,6 @@ window.addEventListener("message", (ev) => {
     }
     if (packet.v === 2 && packet.op === "call" && typeof packet.id === "string") {
       handleCall(packet.id, String(packet.verb ?? ""), (packet.args ?? {}) as Record<string, unknown>);
-    }
-    if (packet.v === 2 && packet.op === "slot" && typeof packet.id === "string") {
-      handleInvestigation(port, packet.id, packet.verb, (packet.args ?? {}) as Record<string, unknown>);
     }
   };
   port.start();

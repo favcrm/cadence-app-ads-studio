@@ -161,18 +161,6 @@
         border: 0;
         display: block;
       }
-      #pv-investigation {
-        width: min(28rem, calc(100% - 2rem));
-        background: var(--pv-surface);
-        color: var(--pv-text);
-        border: 1px solid var(--pv-border);
-        border-radius: 8px;
-        padding: 16px;
-      }
-      #pv-investigation [value="confirm"] {
-        background: var(--pv-accent);
-        color: var(--pv-on-accent);
-      }
       @media (max-width: 600px) {
         .pv-stage {
           padding: 8px;
@@ -203,9 +191,6 @@
             <option value="partial_retry">View: Partial Retry Simulation</option>
             <option value="campaign_audit">View: Campaign Audit (7d / Meta / LIMITED)</option>
             <option value="overview_range">View: Overview Range (30d / Google)</option>
-            <option value="investigation_blocked">View: Missing Qualified Meta Report</option>
-            <option value="investigation_stale">View: Investigation Scope Changed</option>
-            <option value="investigation_unknown">View: Investigation Outcome Unknown</option>
           </select>
           <button id="btn-theme" class="pv-btn" type="button" aria-pressed="false">Theme: Dark</button>
           <button id="btn-locale" class="pv-btn" type="button" aria-pressed="false">Locale: EN</button>
@@ -226,15 +211,6 @@
         </div>
       </main>
     </div>
-    <dialog id="pv-investigation" aria-labelledby="pv-investigation-title">
-      <h2 id="pv-investigation-title">Start a read-only investigation?</h2>
-      <p id="pv-investigation-scope"></p>
-      <p class="pv-meta">Synthetic preview. No provider, agent, or ad is contacted.</p>
-      <form method="dialog" class="pv-controls">
-        <button class="pv-btn" value="cancel" autofocus>Cancel</button>
-        <button class="pv-btn" value="confirm">Start read-only investigation</button>
-      </form>
-    </dialog>
     <script type="module" src="/dev/preview/host.ts"></script>
   </body>
 </html>
