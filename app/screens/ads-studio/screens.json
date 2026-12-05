@@ -27,7 +27,7 @@
     }
   ],
   "provenance": {
-    "source_digest": "sha256:39271c06da422d40cbb002cb62ec3365fc100f7e0bcd158f3698b81ab795398c",
+    "source_digest": "sha256:f66aad46c7347d504591d458e54f5f2acef256b60c2c29a7fa8b4a53ab0e344c",
     "sdk_digest": "sha256:fd65c974511e63b3996e9fa7e438fb4e39df5f508d11636116ef150fcc123e35",
     "toolchain_digest": "sha256:e21cfc8222db408abe6ba5a482520639d9cf4b96481c19aff4b4246af8a65e42"
   },
@@ -44,7 +44,8 @@
     "records.batch",
     "connections.assets",
     "connections.connect",
-    "connections.ads.campaigns"
+    "connections.ads.campaigns",
+    "screen.route.patch"
   ],
   "navigation": {
     "section_query": "ads",

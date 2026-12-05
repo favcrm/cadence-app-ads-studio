@@ -1,3 +1,5 @@
+import { operations } from "../../app/screens/ads-studio/screens.json";
+
 type SectionId = "overview" | "campaigns" | "proposals" | "creatives" | "accounts";
 
 interface StoredRow {
@@ -159,17 +161,7 @@ function pushScreen(): void {
       id: s.id,
       label: state.locale === "zh-TW" ? s.zh : s.en,
     })),
-    actions: [
-      "records.list",
-      "records.show",
-      "records.create",
-      "records.update",
-      "records.batch",
-      "connections.assets",
-      "connections.connect",
-      "connections.ads.campaigns",
-      "screen.route.patch",
-    ],
+    actions: operations,
     presentation_locale: state.locale,
     route: {
       section: state.section,
@@ -200,6 +192,10 @@ function failReply(id: string, code: string, text: string): void {
 
 
 function handleCall(id: string, verb: string, args: Record<string, unknown>): void {
+  if (!operations.includes(verb)) {
+    return failReply(id, "forbidden", `Operation ${verb} is not declared by this screen`);
+  }
+
   if (verb === "screen.route.patch") {
     if (typeof args.section === "string" && SECTIONS.some((s) => s.id === args.section)) {
       state.section = args.section as SectionId;
