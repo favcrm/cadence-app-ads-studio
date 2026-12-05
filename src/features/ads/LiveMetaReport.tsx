@@ -22,7 +22,7 @@ export function LiveMetaReport({ scope }: { scope: DisplayScope }) {
         <>
           {state.incomplete && <p>{t("Some accounts may be missing.")}</p>}
           <div className="ads-toolbar">
-            <Select aria-label={t("Choose a Meta account")} size="sm" value={state.selected} onChange={(value) => controller.select(value)} options={[
+            <Select id="live-meta-account" aria-label={t("Choose a Meta account")} size="sm" value={state.selected} onChange={(value) => controller.select(value)} options={[
               { value: "", label: t("Select an account") },
               ...state.accounts.map((a) => ({ value: accountKey(a), label: `${a.name} · ${a.account_id} · ${a.connection_id}` })),
             ]} />
