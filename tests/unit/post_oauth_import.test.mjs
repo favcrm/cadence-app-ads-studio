@@ -539,13 +539,13 @@ describe("live Meta account reporting", () => {
     controller.select(accountKey(b));
     expect(controller.state.report).toBeNull();
     const unavailable = controller.read();
-    pending[3].reject(new Error("unavailable"));
+    pending[3].reject(Object.assign(new Error("unavailable"), { code: "account_unavailable" }));
     await unavailable;
     expect(controller.state.error).toBe("unavailable");
     expect(controller.state.report).toBeNull();
     expect(calls.slice(1).map(({ args }) => [args.connection_id, args.account_id, args.days, args.request_id])).toEqual([
       ["con_a", "act_1001", 30, "request-1"], ["con_b", "act_1002", 30, "request-2"],
-      ["con_a", "act_1001", 30, "request-3"], ["con_b", "act_1002", 30, "request-4"],
+      ["con_a", "act_1001", 30, "request-1"], ["con_b", "act_1002", 30, "request-3"],
     ]);
     const late = controller.read();
     controller.period(3);
@@ -554,6 +554,33 @@ describe("live Meta account reporting", () => {
     expect(controller.state.days).toBe(3);
     expect(controller.state.report).toBeNull();
     expect(controller.state.loading).toBe(false);
+  });
+  test("an uncertain report is retried under the same request, even after switching accounts or periods", async () => {
+    const reads = [];
+    const failures = ["report_outcome_unknown", "account_unavailable", "connection_lost"];
+    let id = 0;
+    const controller = new LiveMetaController(async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false };
+      reads.push(args.request_id);
+      const code = failures.shift();
+      if (code) throw Object.assign(new Error(code), { code });
+      return receipt(a, 7);
+    }, () => {}, () => `request-${++id}`);
+    await controller.loadAccounts();
+    await controller.read();
+    expect(controller.state.error).toBe("outcome_unknown");
+    controller.select(accountKey(b));
+    controller.period(30);
+    controller.select(accountKey(a));
+    controller.period(7);
+    for (const _ of [1, 2]) {
+      await controller.read();
+      expect(controller.state.error).toBe("outcome_unknown");
+    }
+    await controller.read();
+    expect(controller.state.report?.report_receipt).toBe("receipt");
+    await controller.read();
+    expect(reads).toEqual(["request-1", "request-1", "request-1", "request-1", "request-2"]);
   });
   test("ambiguous defaults require selection and receipts fail closed", async () => {
     const controller = new LiveMetaController(async () => ({ accounts: [a, { ...b, is_default: true }], incomplete: true }), () => {});

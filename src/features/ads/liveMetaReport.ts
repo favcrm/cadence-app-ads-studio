@@ -59,6 +59,7 @@ export interface LiveState {
 export class LiveMetaController {
   state: LiveState = { accounts: null, incomplete: false, accountsError: false, selected: "", days: 7, loading: false, error: null, report: null };
   private generation = 0;
+  private attempts = new Map<string, { id: string }>();
   constructor(private call: HostCall, private changed: (state: LiveState) => void, private uuid: () => string = () => crypto.randomUUID()) {}
   private update(patch: Partial<LiveState>) { this.state = { ...this.state, ...patch }; this.changed(this.state); }
   dispose() { this.generation++; }
@@ -78,16 +79,23 @@ export class LiveMetaController {
     const account = this.state.accounts?.find((a) => accountKey(a) === this.state.selected);
     if (!account || this.state.loading) return;
     const days = this.state.days;
+    const scope = JSON.stringify([account.connection_id, account.account_id, days]);
+    const previous = this.attempts.get(scope);
+    const attempt = { id: previous?.id ?? this.uuid() };
+    this.attempts.set(scope, attempt);
     const generation = ++this.generation;
     this.update({ report: null, error: null, loading: true });
     try {
-      const result = await this.call("connections.ads.report.read", { connection_id: account.connection_id, account_id: account.account_id, days, request_id: this.uuid() });
+      const result = await this.call("connections.ads.report.read", { connection_id: account.connection_id, account_id: account.account_id, days, request_id: attempt.id });
       const report = parseReport(result, account, days);
+      if (this.attempts.get(scope) === attempt) this.attempts.delete(scope);
       if (generation === this.generation) this.update({ report, loading: false });
     } catch (err) {
-      if (generation !== this.generation) return;
-      const error = err && typeof err === "object" && "code" in err && err.code === "report_outcome_unknown"
+      const code = err && typeof err === "object" && "code" in err ? err.code : null;
+      const error = previous || !code || code === "connection_lost" || code === "failed" || code === "report_outcome_unknown"
         ? "outcome_unknown" : "unavailable";
+      if (this.attempts.get(scope) === attempt && error !== "outcome_unknown") this.attempts.delete(scope);
+      if (generation !== this.generation) return;
       this.update({ error, loading: false });
     }
   }
