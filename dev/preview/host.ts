@@ -195,6 +195,33 @@ function handleCall(id: string, verb: string, args: Record<string, unknown>): vo
   if (!operations.includes(verb)) {
     return failReply(id, "forbidden", `Operation ${verb} is not declared by this screen`);
   }
+  if (verb === "connections.ads.report.accounts") {
+    okReply(id, { accounts: [
+      { connection_id: "synthetic_connection_a", account_id: "act_1001", name: "Synthetic account A", currency: "HKD", timezone: "UTC", is_default: true },
+      { connection_id: "synthetic_connection_b", account_id: "act_1002", name: "Synthetic account B", currency: "USD", timezone: "UTC", is_default: false },
+    ], incomplete: false });
+    return;
+  }
+  if (verb === "connections.ads.report.read") {
+    const valid = (args.connection_id === "synthetic_connection_a" && args.account_id === "act_1001") ||
+      (args.connection_id === "synthetic_connection_b" && args.account_id === "act_1002");
+    if (!valid || ![3, 7, 30].includes(args.days as number) || typeof args.request_id !== "string") {
+      return failReply(id, "invalid", "Invalid synthetic report request");
+    }
+    const now = new Date();
+    const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    okReply(id, {
+      connection_id: args.connection_id, account_id: args.account_id, days: args.days,
+      since: date(end - (args.days as number) * 86400000), until: date(end - 86400000),
+      timezone: "UTC", currency: args.account_id === "act_1001" ? "HKD" : "USD",
+      fetched_at: now.toISOString(), attribution: "7d_click", status: "complete",
+      report_receipt: `synthetic:${args.request_id}`,
+      metrics: { spend: 123.45, impressions: 1000, clicks: 30, link_clicks: 20, messaging_starts: null },
+    });
+    return;
+  }
+
 
   if (verb === "screen.route.patch") {
     if (typeof args.section === "string" && SECTIONS.some((s) => s.id === args.section)) {

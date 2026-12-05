@@ -66,6 +66,13 @@ export interface CallArgs {
     account_id: string;
     login_customer_id?: string;
   };
+  "connections.ads.report.accounts": Record<string, never>;
+  "connections.ads.report.read": {
+    connection_id: string;
+    account_id: string;
+    days: 3 | 7 | 30;
+    request_id: string;
+  };
   "screen.route.patch": {
     section?: Section;
     view?: "list" | "new";
@@ -85,6 +92,8 @@ export const CALL_FIELDS: Record<keyof CallArgs, readonly string[]> = {
   "connections.assets": ["toolkit"],
   "connections.connect": ["toolkit", "section"],
   "connections.ads.campaigns": ["toolkit", "connection_id", "account_id", "login_customer_id"],
+  "connections.ads.report.accounts": [],
+  "connections.ads.report.read": ["connection_id", "account_id", "days", "request_id"],
   "screen.route.patch": ["section", "view", "record_id", "segment_id", "params", "replace"],
 };
 

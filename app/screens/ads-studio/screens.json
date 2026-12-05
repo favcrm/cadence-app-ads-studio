@@ -16,8 +16,8 @@
     {
       "name": "client.js",
       "media_type": "text/javascript",
-      "size": 198278,
-      "sha256": "sha256:7d1e0abd54b7bcbd98784e99cec11dc912b81029f30b43a7c3e5ad6c40596294"
+      "size": 207312,
+      "sha256": "sha256:6a78a8778b8cf4aa416310225a3cfac499d69d56aaea306a38cbc5482e1c4f35"
     },
     {
       "name": "ads-studio.css",
@@ -27,7 +27,7 @@
     }
   ],
   "provenance": {
-    "source_digest": "sha256:f66aad46c7347d504591d458e54f5f2acef256b60c2c29a7fa8b4a53ab0e344c",
+    "source_digest": "sha256:42a72be141910d7499a9e1c7379ccb1ebb51ff74427966d3812063d346326d1f",
     "sdk_digest": "sha256:fd65c974511e63b3996e9fa7e438fb4e39df5f508d11636116ef150fcc123e35",
     "toolchain_digest": "sha256:e21cfc8222db408abe6ba5a482520639d9cf4b96481c19aff4b4246af8a65e42"
   },
@@ -45,6 +45,8 @@
     "connections.assets",
     "connections.connect",
     "connections.ads.campaigns",
+    "connections.ads.report.accounts",
+    "connections.ads.report.read",
     "screen.route.patch"
   ],
   "navigation": {

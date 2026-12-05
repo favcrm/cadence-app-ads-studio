@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { validateAccountInput } from "../../src/domain/ads.ts";
 import { CALL_FIELDS, cleanArgs } from "../../src/bridge/services.ts";
+import { accountKey, LiveMetaController, parseAccounts, parseReport } from "../../src/features/ads/liveMetaReport.ts";
 import {
   buildAccountPickerModel,
   confirmAndImportAccounts,
@@ -492,5 +493,76 @@ describe("confirmAndImportAccounts & idempotent sync", () => {
     );
     expect(metaCampaign.revision).toBe(2);
     expect(metaCampaign.profile.ad_sets_json).toEqual([]);
+  });
+});
+
+describe("live Meta account reporting", () => {
+  const a = { connection_id: "con_a", account_id: "act_1001", name: "A", currency: "HKD", timezone: "UTC", is_default: true };
+  const b = { connection_id: "con_b", account_id: "act_1002", name: "B", currency: "USD", timezone: "UTC", is_default: false };
+  const receipt = (account, days, spend = 10) => ({
+    connection_id: account.connection_id, account_id: account.account_id, days,
+    since: new Date(Date.UTC(2026, 0, 8 - days)).toISOString().slice(0, 10),
+    until: "2026-01-07", timezone: "UTC", currency: account.currency,
+    fetched_at: "2026-01-08T00:00:00Z", attribution: "7d_click", status: "complete", report_receipt: "receipt",
+    metrics: { spend, impressions: 0, clicks: null, link_clicks: 2, messaging_starts: null },
+  });
+  test("selection and period changes invalidate out-of-order responses, including A to B to A", async () => {
+    const pending = [];
+    const calls = [];
+    const call = (verb, args) => {
+      calls.push({ verb, args });
+      if (verb === "connections.ads.report.accounts") return Promise.resolve({ accounts: [a, b], incomplete: false });
+      return new Promise((resolve, reject) => pending.push({ resolve, reject }));
+    };
+    let id = 0;
+    const controller = new LiveMetaController(call, () => {}, () => `request-${++id}`);
+    await controller.loadAccounts();
+    expect(controller.state.selected).toBe(accountKey(a));
+    expect(calls).toHaveLength(1);
+    controller.period(30);
+    const first = controller.read();
+    controller.select(accountKey(b));
+    expect(controller.state.days).toBe(30);
+    expect(controller.state.report).toBeNull();
+    const second = controller.read();
+    controller.select(accountKey(a));
+    const third = controller.read();
+    pending[0].resolve(receipt(a, 30, 111));
+    await first;
+    expect(controller.state.report).toBeNull();
+    pending[1].resolve(receipt(b, 30, 222));
+    await second;
+    expect(controller.state.report).toBeNull();
+    pending[2].resolve(receipt(a, 30, 333));
+    await third;
+    expect(controller.state.report.metrics.spend).toBe(333);
+    controller.select(accountKey(b));
+    expect(controller.state.report).toBeNull();
+    const unavailable = controller.read();
+    pending[3].reject(new Error("unavailable"));
+    await unavailable;
+    expect(controller.state.error).toBe("unavailable");
+    expect(controller.state.report).toBeNull();
+    expect(calls.slice(1).map(({ args }) => [args.connection_id, args.account_id, args.days, args.request_id])).toEqual([
+      ["con_a", "act_1001", 30, "request-1"], ["con_b", "act_1002", 30, "request-2"],
+      ["con_a", "act_1001", 30, "request-3"], ["con_b", "act_1002", 30, "request-4"],
+    ]);
+    const late = controller.read();
+    controller.period(3);
+    pending[4].resolve(receipt(b, 30));
+    await late;
+    expect(controller.state.days).toBe(3);
+    expect(controller.state.report).toBeNull();
+    expect(controller.state.loading).toBe(false);
+  });
+  test("ambiguous defaults require selection and receipts fail closed", async () => {
+    const controller = new LiveMetaController(async () => ({ accounts: [a, { ...b, is_default: true }], incomplete: true }), () => {});
+    await controller.loadAccounts();
+    expect(controller.state.selected).toBe("");
+    expect(controller.state.incomplete).toBe(true);
+    expect(() => parseAccounts({ accounts: [a, a], incomplete: false })).toThrow();
+    expect(() => parseReport(receipt(a, 7), b, 7)).toThrow();
+    expect(() => parseReport({ ...receipt(a, 7), metrics: { spend: 1 } }, a, 7)).toThrow();
+    expect(parseReport(receipt(a, 7, 0), a, 7).metrics.spend).toBe(0);
   });
 });
