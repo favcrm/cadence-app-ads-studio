@@ -31,11 +31,11 @@ export function LiveMetaReport({ scope }: { scope: DisplayScope }) {
               { value: "7", label: t("Last 7 completed days") },
               { value: "30", label: t("Last 30 completed days") },
             ]} />
-            <Button size="sm" variant="primary" disabled={!state.selected || state.loading} onClick={() => void controller.read()}>{t("Load live report")}</Button>
+            <Button size="sm" variant="primary" disabled={!state.selected || state.loading} onClick={() => void controller.read()}>{t(report ? "Load a fresh live report" : state.error === "outcome_unknown" ? "Check previous report" : "Load live report")}</Button>
           </div>
           {state.loading && <Loading>{t("Loading live report…")}</Loading>}
           {state.error && <ErrorNotice>{state.error === "outcome_unknown"
-            ? t("Report outcome unknown. Check recent workspace usage before loading again.")
+            ? t("Report outcome unknown. Check the previous report or recent workspace usage before requesting a fresh one.")
             : t("Live report unavailable for this account.")}</ErrorNotice>}
           {report && <div aria-live="polite" className="ads-title-stack">
             <dl className="ads-coverage-list">

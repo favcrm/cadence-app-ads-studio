@@ -511,11 +511,10 @@ describe("live Meta account reporting", () => {
     const calls = [];
     const call = (verb, args) => {
       calls.push({ verb, args });
-      if (verb === "connections.ads.report.accounts") return Promise.resolve({ accounts: [a, b], incomplete: false });
+      if (verb === "connections.ads.report.accounts") return Promise.resolve({ accounts: [a, b], incomplete: false, reload_safe: true });
       return new Promise((resolve, reject) => pending.push({ resolve, reject }));
     };
-    let id = 0;
-    const controller = new LiveMetaController(call, () => {}, () => `request-${++id}`);
+    const controller = new LiveMetaController(call, () => {});
     await controller.loadAccounts();
     expect(controller.state.selected).toBe(accountKey(a));
     expect(calls).toHaveLength(1);
@@ -543,9 +542,11 @@ describe("live Meta account reporting", () => {
     await unavailable;
     expect(controller.state.error).toBe("unavailable");
     expect(controller.state.report).toBeNull();
-    expect(calls.slice(1).map(({ args }) => [args.connection_id, args.account_id, args.days, args.request_id])).toEqual([
-      ["con_a", "act_1001", 30, "request-1"], ["con_b", "act_1002", 30, "request-2"],
-      ["con_a", "act_1001", 30, "request-1"], ["con_b", "act_1002", 30, "request-3"],
+    expect(calls.slice(1).map(({ args }) => args)).toEqual([
+      { connection_id: "con_a", account_id: "act_1001", days: 30 },
+      { connection_id: "con_b", account_id: "act_1002", days: 30 },
+      { connection_id: "con_a", account_id: "act_1001", days: 30 },
+      { connection_id: "con_b", account_id: "act_1002", days: 30 },
     ]);
     const late = controller.read();
     controller.period(3);
@@ -555,39 +556,114 @@ describe("live Meta account reporting", () => {
     expect(controller.state.report).toBeNull();
     expect(controller.state.loading).toBe(false);
   });
-  test("an uncertain report is retried under the same request, even after switching accounts or periods", async () => {
+  test("recreated controllers recover without client identity and only fresh clicks acknowledge displayed receipts", async () => {
     const reads = [];
-    const failures = ["report_outcome_unknown", "account_unavailable", "connection_lost"];
-    let id = 0;
-    const controller = new LiveMetaController(async (verb, args) => {
-      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false };
-      reads.push(args.request_id);
-      const code = failures.shift();
-      if (code) throw Object.assign(new Error(code), { code });
-      return receipt(a, 7);
-    }, () => {}, () => `request-${++id}`);
+    let current;
+    let providerReads = 0;
+    let unknown = true;
+    const call = async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false, reload_safe: true };
+      reads.push(args);
+      if (!current || args.after_receipt === current.report_receipt) {
+        current = { ...receipt(a, 7), report_receipt: `receipt-${++providerReads}` };
+      }
+      if (unknown) {
+        unknown = false;
+        throw Object.assign(new Error("unknown"), { code: "report_outcome_unknown" });
+      }
+      return current;
+    };
+    let controller = new LiveMetaController(call, () => {});
     await controller.loadAccounts();
+    expect(reads).toHaveLength(0);
     await controller.read();
     expect(controller.state.error).toBe("outcome_unknown");
-    controller.select(accountKey(b));
-    controller.period(30);
-    controller.select(accountKey(a));
-    controller.period(7);
-    for (const _ of [1, 2]) {
-      await controller.read();
-      expect(controller.state.error).toBe("outcome_unknown");
-    }
+    controller.dispose();
+    controller = new LiveMetaController(call, () => {});
+    await controller.loadAccounts();
+    expect(reads).toHaveLength(1);
+    await controller.read();
+    expect(controller.state.report?.report_receipt).toBe("receipt-1");
+    expect(providerReads).toBe(1);
+    await controller.read();
+    expect(controller.state.report?.report_receipt).toBe("receipt-2");
+    expect(providerReads).toBe(2);
+    expect(reads).toEqual([
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, after_receipt: "receipt-1" },
+    ]);
+  });
+  test("unknown outcomes are checked without starting a new attempt, including after a fresh request", async () => {
+    const reads = [];
+    const outcomes = [receipt(a, 7), "report_outcome_unknown", "report_not_started", receipt(a, 7)];
+    const controller = new LiveMetaController(async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false, reload_safe: true };
+      reads.push(args);
+      const outcome = outcomes.shift();
+      if (typeof outcome === "string") throw Object.assign(new Error(outcome), { code: outcome });
+      return outcome;
+    }, () => {});
+    await controller.loadAccounts();
+    await controller.read();
+    await controller.read();
+    expect(controller.state.error).toBe("outcome_unknown");
+    expect(controller.state.report).toBeNull();
+    await controller.read();
+    expect(controller.state.error).toBe("unavailable");
+    await controller.read();
+    expect(reads).toEqual([
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, after_receipt: "receipt" },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, recover_only: true },
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+    ]);
+  });
+  test("unknown checks remain recovery-only and scope changes never acknowledge an undisplayed report", async () => {
+    const reads = [];
+    let failures = 2;
+    const controller = new LiveMetaController(async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false, reload_safe: true };
+      reads.push(args);
+      if (failures-- > 0) throw Object.assign(new Error("unknown"), { code: "uncertain" });
+      return receipt(a, 7);
+    }, () => {});
+    await controller.loadAccounts();
+    await controller.read();
+    await controller.read();
+    expect(controller.state.error).toBe("outcome_unknown");
     await controller.read();
     expect(controller.state.report?.report_receipt).toBe("receipt");
+    controller.select(accountKey(b));
+    controller.select(accountKey(a));
     await controller.read();
-    expect(reads).toEqual(["request-1", "request-1", "request-1", "request-1", "request-2"]);
+    expect(reads).toEqual([
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, recover_only: true },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, recover_only: true },
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+    ]);
   });
   test("ambiguous defaults require selection and receipts fail closed", async () => {
-    const controller = new LiveMetaController(async () => ({ accounts: [a, { ...b, is_default: true }], incomplete: true }), () => {});
+    const controller = new LiveMetaController(async () => ({ accounts: [a, { ...b, is_default: true }], incomplete: true, reload_safe: true }), () => {});
     await controller.loadAccounts();
     expect(controller.state.selected).toBe("");
     expect(controller.state.incomplete).toBe(true);
-    expect(() => parseAccounts({ accounts: [a, a], incomplete: false })).toThrow();
+    expect(() => parseAccounts({ accounts: [a, a], incomplete: false, reload_safe: true })).toThrow();
+    for (const reload_safe of [undefined, false]) {
+      let reads = 0;
+      const oldHost = new LiveMetaController(async (verb) => {
+        if (verb === "connections.ads.report.accounts") return { accounts: [a], incomplete: false, reload_safe };
+        reads++;
+      }, () => {});
+      await oldHost.loadAccounts();
+      await oldHost.read();
+      expect(oldHost.state.accountsError).toBe(true);
+      expect(reads).toBe(0);
+    }
+    expect(cleanArgs("connections.ads.report.read", { connection_id: "con_a", account_id: "act_1001", days: 7, after_receipt: "receipt" }).after_receipt).toBe("receipt");
+    expect(cleanArgs("connections.ads.report.read", { connection_id: "con_a", account_id: "act_1001", days: 7, recover_only: true }).recover_only).toBe(true);
+    expect(() => cleanArgs("connections.ads.report.read", { request_id: "old" })).toThrow();
     expect(() => parseReport(receipt(a, 7), b, 7)).toThrow();
     expect(() => parseReport({ ...receipt(a, 7), metrics: { spend: 1 } }, a, 7)).toThrow();
     expect(parseReport(receipt(a, 7, 0), a, 7).metrics.spend).toBe(0);

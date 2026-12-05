@@ -22,7 +22,7 @@ const periodMs = (day: string) => {
 export const accountKey = (a: MetaAccount) => JSON.stringify([a.connection_id, a.account_id]);
 
 export function parseAccounts(value: unknown): { accounts: MetaAccount[]; incomplete: boolean } {
-  if (!bag(value) || !Array.isArray(value.accounts) || typeof value.incomplete !== "boolean") throw new Error("Invalid accounts receipt");
+  if (!bag(value) || value.reload_safe !== true || !Array.isArray(value.accounts) || typeof value.incomplete !== "boolean") throw new Error("Invalid accounts receipt");
   const seen = new Set<string>();
   const accounts = value.accounts.map((a: unknown): MetaAccount => {
     if (!bag(a) || !text(a.connection_id) || typeof a.account_id !== "string" || !/^act_\d+$/.test(a.account_id) || !text(a.name) || !nullableText(a.currency) || !nullableText(a.timezone) || typeof a.is_default !== "boolean") throw new Error("Invalid account");
@@ -59,8 +59,7 @@ export interface LiveState {
 export class LiveMetaController {
   state: LiveState = { accounts: null, incomplete: false, accountsError: false, selected: "", days: 7, loading: false, error: null, report: null };
   private generation = 0;
-  private attempts = new Map<string, { id: string }>();
-  constructor(private call: HostCall, private changed: (state: LiveState) => void, private uuid: () => string = () => crypto.randomUUID()) {}
+  constructor(private call: HostCall, private changed: (state: LiveState) => void) {}
   private update(patch: Partial<LiveState>) { this.state = { ...this.state, ...patch }; this.changed(this.state); }
   dispose() { this.generation++; }
   async loadAccounts() {
@@ -79,22 +78,21 @@ export class LiveMetaController {
     const account = this.state.accounts?.find((a) => accountKey(a) === this.state.selected);
     if (!account || this.state.loading) return;
     const days = this.state.days;
-    const scope = JSON.stringify([account.connection_id, account.account_id, days]);
-    const previous = this.attempts.get(scope);
-    const attempt = { id: previous?.id ?? this.uuid() };
-    this.attempts.set(scope, attempt);
+    const afterReceipt = this.state.report?.report_receipt;
+    const recoverOnly = this.state.error === "outcome_unknown";
     const generation = ++this.generation;
     this.update({ report: null, error: null, loading: true });
     try {
-      const result = await this.call("connections.ads.report.read", { connection_id: account.connection_id, account_id: account.account_id, days, request_id: attempt.id });
+      const result = await this.call("connections.ads.report.read", {
+        connection_id: account.connection_id, account_id: account.account_id, days,
+        ...(afterReceipt ? { after_receipt: afterReceipt } : recoverOnly ? { recover_only: true as const } : {}),
+      });
       const report = parseReport(result, account, days);
-      if (this.attempts.get(scope) === attempt) this.attempts.delete(scope);
       if (generation === this.generation) this.update({ report, loading: false });
     } catch (err) {
       const code = err && typeof err === "object" && "code" in err ? err.code : null;
-      const error = previous || !code || code === "connection_lost" || code === "failed" || code === "report_outcome_unknown"
+      const error = !code || code === "connection_lost" || code === "failed" || code === "uncertain" || code === "report_outcome_unknown"
         ? "outcome_unknown" : "unavailable";
-      if (this.attempts.get(scope) === attempt && error !== "outcome_unknown") this.attempts.delete(scope);
       if (generation !== this.generation) return;
       this.update({ error, loading: false });
     }

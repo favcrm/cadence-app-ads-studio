@@ -71,7 +71,8 @@ export interface CallArgs {
     connection_id: string;
     account_id: string;
     days: 3 | 7 | 30;
-    request_id: string;
+    after_receipt?: string;
+    recover_only?: true;
   };
   "screen.route.patch": {
     section?: Section;
@@ -93,7 +94,7 @@ export const CALL_FIELDS: Record<keyof CallArgs, readonly string[]> = {
   "connections.connect": ["toolkit", "section"],
   "connections.ads.campaigns": ["toolkit", "connection_id", "account_id", "login_customer_id"],
   "connections.ads.report.accounts": [],
-  "connections.ads.report.read": ["connection_id", "account_id", "days", "request_id"],
+  "connections.ads.report.read": ["connection_id", "account_id", "days", "after_receipt", "recover_only"],
   "screen.route.patch": ["section", "view", "record_id", "segment_id", "params", "replace"],
 };
 
