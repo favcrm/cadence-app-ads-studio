@@ -75,11 +75,11 @@ export function operationInventory() {
     service.indexOf("export const OPERATIONS"),
   );
   const operations = [
-    ...table.matchAll(/"(records\.[a-z]+|connections\.(?:assets|connect|ads\.campaigns)|screen\.route\.patch)":/g),
+    ...table.matchAll(/"(records\.[a-z]+|connections\.(?:assets|connect|ads\.(?:campaigns|report\.(?:accounts|read)))|screen\.route\.patch)":/g),
   ].map((m) => m[1]);
-  if (operations.length !== 9 || new Set(operations).size !== operations.length) {
+  if (operations.length !== 11 || new Set(operations).size !== operations.length) {
     throw new Error(
-      "Closed operation inventory must contain 9 distinct screen service operations",
+      "Closed operation inventory must contain 11 distinct screen service operations",
     );
   }
   return operations;

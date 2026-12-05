@@ -16,18 +16,18 @@
     {
       "name": "client.js",
       "media_type": "text/javascript",
-      "size": 198278,
-      "sha256": "sha256:7d1e0abd54b7bcbd98784e99cec11dc912b81029f30b43a7c3e5ad6c40596294"
+      "size": 209529,
+      "sha256": "sha256:c6a291bdf4b3ef64af4c9622d764a8c7b8a5c141a57db945352e7fa37294b96f"
     },
     {
       "name": "ads-studio.css",
       "media_type": "text/css",
-      "size": 34642,
-      "sha256": "sha256:85ff0f95a0950c48cb6199593577ecbd3489d7c0d4f30042e0792afd7a4f3f75"
+      "size": 34860,
+      "sha256": "sha256:da8a9721ec09618bdd4c7e7b51bc25381468202f92dd53f770c9e4d3aba62caa"
     }
   ],
   "provenance": {
-    "source_digest": "sha256:f66aad46c7347d504591d458e54f5f2acef256b60c2c29a7fa8b4a53ab0e344c",
+    "source_digest": "sha256:7cfda6291240afcaff3cbf41a89de1b3daad4e689c3f2141d41e7491d15c80f6",
     "sdk_digest": "sha256:fd65c974511e63b3996e9fa7e438fb4e39df5f508d11636116ef150fcc123e35",
     "toolchain_digest": "sha256:e21cfc8222db408abe6ba5a482520639d9cf4b96481c19aff4b4246af8a65e42"
   },
@@ -45,6 +45,8 @@
     "connections.assets",
     "connections.connect",
     "connections.ads.campaigns",
+    "connections.ads.report.accounts",
+    "connections.ads.report.read",
     "screen.route.patch"
   ],
   "navigation": {

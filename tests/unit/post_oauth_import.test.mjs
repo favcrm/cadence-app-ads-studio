@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { validateAccountInput } from "../../src/domain/ads.ts";
 import { CALL_FIELDS, cleanArgs } from "../../src/bridge/services.ts";
+import { accountKey, LiveMetaController, parseAccounts, parseReport } from "../../src/features/ads/liveMetaReport.ts";
 import {
   buildAccountPickerModel,
   confirmAndImportAccounts,
@@ -492,5 +493,231 @@ describe("confirmAndImportAccounts & idempotent sync", () => {
     );
     expect(metaCampaign.revision).toBe(2);
     expect(metaCampaign.profile.ad_sets_json).toEqual([]);
+  });
+});
+
+describe("live Meta account reporting", () => {
+  const a = { connection_id: "con_a", account_id: "act_1001", name: "A", currency: "HKD", timezone: "UTC", is_default: true };
+  const b = { connection_id: "con_b", account_id: "act_1002", name: "B", currency: "USD", timezone: "UTC", is_default: false };
+  const receipt = (account, days, spend = 10) => ({
+    connection_id: account.connection_id, account_id: account.account_id, days,
+    since: new Date(Date.UTC(2026, 0, 8 - days)).toISOString().slice(0, 10),
+    until: "2026-01-07", timezone: "UTC", currency: account.currency,
+    fetched_at: "2026-01-08T00:00:00Z", attribution: "7d_click", status: "complete", report_receipt: "receipt",
+    metrics: { spend, impressions: 0, clicks: null, link_clicks: 2, messaging_starts: null },
+  });
+  test("selection and period changes invalidate out-of-order responses, including A to B to A", async () => {
+    const pending = [];
+    const calls = [];
+    const call = (verb, args) => {
+      calls.push({ verb, args });
+      if (verb === "connections.ads.report.accounts") return Promise.resolve({ accounts: [a, b], incomplete: false, reload_safe: true });
+      return new Promise((resolve, reject) => pending.push({ resolve, reject }));
+    };
+    const controller = new LiveMetaController(call, () => {});
+    await controller.loadAccounts();
+    expect(controller.state.selected).toBe(accountKey(a));
+    expect(calls).toHaveLength(1);
+    controller.period(30);
+    const first = controller.read();
+    controller.select(accountKey(b));
+    expect(controller.state.days).toBe(30);
+    expect(controller.state.report).toBeNull();
+    const second = controller.read();
+    controller.select(accountKey(a));
+    const third = controller.read();
+    pending[0].resolve(receipt(a, 30, 111));
+    await first;
+    expect(controller.state.report).toBeNull();
+    pending[1].resolve(receipt(b, 30, 222));
+    await second;
+    expect(controller.state.report).toBeNull();
+    pending[2].resolve(receipt(a, 30, 333));
+    await third;
+    expect(controller.state.report.metrics.spend).toBe(333);
+    controller.select(accountKey(b));
+    expect(controller.state.report).toBeNull();
+    const unavailable = controller.read();
+    pending[3].reject(Object.assign(new Error("unavailable"), { code: "account_unavailable" }));
+    await unavailable;
+    expect(controller.state.error).toBe("unavailable");
+    expect(controller.state.report).toBeNull();
+    expect(calls.slice(1).map(({ args }) => args)).toEqual([
+      { connection_id: "con_a", account_id: "act_1001", days: 30 },
+      { connection_id: "con_b", account_id: "act_1002", days: 30 },
+      { connection_id: "con_a", account_id: "act_1001", days: 30 },
+      { connection_id: "con_b", account_id: "act_1002", days: 30 },
+    ]);
+    const late = controller.read();
+    controller.period(3);
+    pending[4].resolve(receipt(b, 30));
+    await late;
+    expect(controller.state.days).toBe(3);
+    expect(controller.state.report).toBeNull();
+    expect(controller.state.loading).toBe(false);
+  });
+  test("recreated controllers recover without client identity and only fresh clicks acknowledge displayed receipts", async () => {
+    const reads = [];
+    let current;
+    let providerReads = 0;
+    let unknown = true;
+    const call = async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false, reload_safe: true };
+      reads.push(args);
+      if (!current || args.after_receipt === current.report_receipt) {
+        current = { ...receipt(a, 7), report_receipt: `receipt-${++providerReads}` };
+      }
+      if (unknown) {
+        unknown = false;
+        throw Object.assign(new Error("unknown"), { code: "report_outcome_unknown" });
+      }
+      return current;
+    };
+    let controller = new LiveMetaController(call, () => {});
+    await controller.loadAccounts();
+    expect(reads).toHaveLength(0);
+    await controller.read();
+    expect(controller.state.error).toBe("outcome_unknown");
+    controller.dispose();
+    controller = new LiveMetaController(call, () => {});
+    await controller.loadAccounts();
+    expect(reads).toHaveLength(1);
+    await controller.read();
+    expect(controller.state.report?.report_receipt).toBe("receipt-1");
+    expect(providerReads).toBe(1);
+    await controller.read();
+    expect(controller.state.report?.report_receipt).toBe("receipt-2");
+    expect(providerReads).toBe(2);
+    expect(reads).toEqual([
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, after_receipt: "receipt-1" },
+    ]);
+  });
+  test("unknown outcomes are checked without starting a new attempt, including after a fresh request", async () => {
+    const reads = [];
+    const outcomes = [receipt(a, 7), "report_outcome_unknown", "report_not_started", receipt(a, 7)];
+    const controller = new LiveMetaController(async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false, reload_safe: true };
+      reads.push(args);
+      const outcome = outcomes.shift();
+      if (typeof outcome === "string") throw Object.assign(new Error(outcome), { code: outcome });
+      return outcome;
+    }, () => {});
+    await controller.loadAccounts();
+    await controller.read();
+    await controller.read();
+    expect(controller.state.error).toBe("outcome_unknown");
+    expect(controller.state.report).toBeNull();
+    await controller.read();
+    expect(controller.state.error).toBe("unavailable");
+    await controller.read();
+    expect(reads).toEqual([
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, after_receipt: "receipt" },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, recover_only: true },
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+    ]);
+  });
+  test("unknown checks remain recovery-only and scope changes never acknowledge an undisplayed report", async () => {
+    const reads = [];
+    let failures = 2;
+    const controller = new LiveMetaController(async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false, reload_safe: true };
+      reads.push(args);
+      if (failures-- > 0) throw Object.assign(new Error("unknown"), { code: "uncertain" });
+      return receipt(a, 7);
+    }, () => {});
+    await controller.loadAccounts();
+    await controller.read();
+    await controller.read();
+    expect(controller.state.error).toBe("outcome_unknown");
+    await controller.read();
+    expect(controller.state.report?.report_receipt).toBe("receipt");
+    controller.select(accountKey(b));
+    controller.select(accountKey(a));
+    await controller.read();
+    expect(reads).toEqual([
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, recover_only: true },
+      { connection_id: "con_a", account_id: "act_1001", days: 7, recover_only: true },
+      { connection_id: "con_a", account_id: "act_1001", days: 7 },
+    ]);
+  });
+  test("unavailable previous report has no metrics and requires explicit fresh acknowledgement", async () => {
+    const reads = [];
+    const stale = { status: "previous_report_unavailable", report_receipt: "stale", connection_id: a.connection_id, account_id: a.account_id, days: 7 };
+    let response = stale;
+    const controller = new LiveMetaController(async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false, reload_safe: true };
+      reads.push(args);
+      return response;
+    }, () => {});
+    await controller.loadAccounts();
+    await controller.read();
+    expect(controller.state.report).toBeNull();
+    expect(controller.state.staleReceipt).toBe("stale");
+    expect(reads).toHaveLength(1);
+    response = receipt(a, 7);
+    await controller.read();
+    expect(reads[1]).toEqual({ connection_id: "con_a", account_id: "act_1001", days: 7, after_receipt: "stale" });
+    response = stale;
+    await controller.read();
+    controller.period(3);
+    expect(controller.state.staleReceipt).toBeNull();
+    controller.period(7);
+    await controller.read();
+    controller.select(accountKey(b));
+    expect(controller.state.staleReceipt).toBeNull();
+    controller.select(accountKey(a));
+    response = { ...stale, account_id: b.account_id };
+    await controller.read();
+    expect(controller.state.staleReceipt).toBeNull();
+    expect(controller.state.error).toBe("outcome_unknown");
+  });
+  test("definitive no-charge decisions permit ordinary retry and validate scope", async () => {
+    const reads = [];
+    const decision = { status: "not_sent", reason: "insufficient_balance", connection_id: a.connection_id, account_id: a.account_id, days: 7 };
+    const responses = [decision, { ...decision, reason: "released" }, receipt(a, 7), { ...decision, days: 30 }];
+    const controller = new LiveMetaController(async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a], incomplete: false, reload_safe: true };
+      reads.push(args);
+      return responses.shift();
+    }, () => {});
+    await controller.loadAccounts();
+    await controller.read();
+    expect(controller.state.notSent).toBe("insufficient_balance");
+    await controller.read();
+    expect(controller.state.notSent).toBe("released");
+    await controller.read();
+    expect(controller.state.report?.report_receipt).toBe("receipt");
+    expect(reads.slice(0, 3)).toEqual(Array(3).fill({ connection_id: "con_a", account_id: "act_1001", days: 7 }));
+    await controller.read();
+    expect(controller.state.notSent).toBeNull();
+    expect(controller.state.error).toBe("outcome_unknown");
+  });
+  test("ambiguous defaults require selection and receipts fail closed", async () => {
+    const controller = new LiveMetaController(async () => ({ accounts: [a, { ...b, is_default: true }], incomplete: true, reload_safe: true }), () => {});
+    await controller.loadAccounts();
+    expect(controller.state.selected).toBe("");
+    expect(controller.state.incomplete).toBe(true);
+    expect(() => parseAccounts({ accounts: [a, a], incomplete: false, reload_safe: true })).toThrow();
+    for (const reload_safe of [undefined, false]) {
+      let reads = 0;
+      const oldHost = new LiveMetaController(async (verb) => {
+        if (verb === "connections.ads.report.accounts") return { accounts: [a], incomplete: false, reload_safe };
+        reads++;
+      }, () => {});
+      await oldHost.loadAccounts();
+      await oldHost.read();
+      expect(oldHost.state.accountsError).toBe(true);
+      expect(reads).toBe(0);
+    }
+    expect(cleanArgs("connections.ads.report.read", { connection_id: "con_a", account_id: "act_1001", days: 7, after_receipt: "receipt" }).after_receipt).toBe("receipt");
+    expect(cleanArgs("connections.ads.report.read", { connection_id: "con_a", account_id: "act_1001", days: 7, recover_only: true }).recover_only).toBe(true);
+    expect(() => cleanArgs("connections.ads.report.read", { request_id: "old" })).toThrow();
+    expect(() => parseReport(receipt(a, 7), b, 7)).toThrow();
+    expect(() => parseReport({ ...receipt(a, 7), metrics: { spend: 1 } }, a, 7)).toThrow();
+    expect(parseReport(receipt(a, 7, 0), a, 7).metrics.spend).toBe(0);
   });
 });
