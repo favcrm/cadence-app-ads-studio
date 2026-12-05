@@ -31,12 +31,16 @@ export function LiveMetaReport({ scope }: { scope: DisplayScope }) {
               { value: "7", label: t("Last 7 completed days") },
               { value: "30", label: t("Last 30 completed days") },
             ]} />
-            <Button size="sm" variant="primary" disabled={!state.selected || state.loading} onClick={() => void controller.read()}>{t(report ? "Load a fresh live report" : state.error === "outcome_unknown" ? "Check previous report" : "Load live report")}</Button>
+            <Button size="sm" variant="primary" disabled={!state.selected || state.loading} onClick={() => void controller.read()}>{t(report || state.staleReceipt ? "Load a fresh live report" : state.error === "outcome_unknown" ? "Check previous report" : "Load live report")}</Button>
           </div>
           {state.loading && <Loading>{t("Loading live report…")}</Loading>}
           {state.error && <ErrorNotice>{state.error === "outcome_unknown"
             ? t("Report outcome unknown. Check the previous report or recent workspace usage before requesting a fresh one.")
             : t("Live report unavailable for this account.")}</ErrorNotice>}
+          {state.notSent && <p role="status">{state.notSent === "insufficient_balance"
+            ? t("The report was not sent because the workspace balance is insufficient. No credits were charged.")
+            : t("The previous request was not charged. You can try again.")}</p>}
+          {state.staleReceipt && <p role="status">{t("The previous report is unavailable. Loading a fresh report may use workspace credits.")}</p>}
           {report && <div aria-live="polite" className="ads-title-stack">
             <dl className="ads-coverage-list">
               <div><dt>{t("Date range")}</dt><dd>{report.since} – {report.until}</dd></div>

@@ -55,9 +55,10 @@ export function parseReport(value: unknown, account: MetaAccount, days: ReportDa
 export interface LiveState {
   accounts: MetaAccount[] | null; incomplete: boolean; accountsError: boolean;
   selected: string; days: ReportDays; loading: boolean; error: "unavailable" | "outcome_unknown" | null; report: MetaReport | null;
+  staleReceipt: string | null; notSent: "insufficient_balance" | "released" | null;
 }
 export class LiveMetaController {
-  state: LiveState = { accounts: null, incomplete: false, accountsError: false, selected: "", days: 7, loading: false, error: null, report: null };
+  state: LiveState = { accounts: null, incomplete: false, accountsError: false, selected: "", days: 7, loading: false, error: null, report: null, staleReceipt: null, notSent: null };
   private generation = 0;
   constructor(private call: HostCall, private changed: (state: LiveState) => void) {}
   private update(patch: Partial<LiveState>) { this.state = { ...this.state, ...patch }; this.changed(this.state); }
@@ -72,21 +73,34 @@ export class LiveMetaController {
       this.update({ ...result, selected: initial ? accountKey(initial) : "", accountsError: false });
     } catch { if (generation === this.generation) this.update({ accountsError: true }); }
   }
-  select(selected: string) { this.generation++; this.update({ selected, report: null, error: null, loading: false }); }
-  period(days: ReportDays) { this.generation++; this.update({ days, report: null, error: null, loading: false }); }
+  select(selected: string) { this.generation++; this.update({ selected, report: null, staleReceipt: null, notSent: null, error: null, loading: false }); }
+  period(days: ReportDays) { this.generation++; this.update({ days, report: null, staleReceipt: null, notSent: null, error: null, loading: false }); }
   async read() {
     const account = this.state.accounts?.find((a) => accountKey(a) === this.state.selected);
     if (!account || this.state.loading) return;
     const days = this.state.days;
-    const afterReceipt = this.state.report?.report_receipt;
+    const afterReceipt = this.state.report?.report_receipt ?? this.state.staleReceipt;
     const recoverOnly = this.state.error === "outcome_unknown";
     const generation = ++this.generation;
-    this.update({ report: null, error: null, loading: true });
+    this.update({ report: null, staleReceipt: null, notSent: null, error: null, loading: true });
     try {
       const result = await this.call("connections.ads.report.read", {
         connection_id: account.connection_id, account_id: account.account_id, days,
         ...(afterReceipt ? { after_receipt: afterReceipt } : recoverOnly ? { recover_only: true as const } : {}),
       });
+      if (bag(result) && (result.status === "not_sent" || result.status === "previous_report_unavailable")) {
+        if (result.connection_id !== account.connection_id || result.account_id !== account.account_id || result.days !== days) throw new Error("Invalid decision scope");
+        if (result.status === "not_sent") {
+          if ((result.reason !== "insufficient_balance" && result.reason !== "released") ||
+              Object.keys(result).some((key) => !["status", "reason", "connection_id", "account_id", "days"].includes(key))) throw new Error("Invalid report decision");
+          if (generation === this.generation) this.update({ notSent: result.reason, loading: false });
+        } else {
+          if (!text(result.report_receipt) ||
+              Object.keys(result).some((key) => !["status", "report_receipt", "connection_id", "account_id", "days"].includes(key))) throw new Error("Invalid report decision");
+          if (generation === this.generation) this.update({ staleReceipt: result.report_receipt, loading: false });
+        }
+        return;
+      }
       const report = parseReport(result, account, days);
       if (generation === this.generation) this.update({ report, loading: false });
     } catch (err) {

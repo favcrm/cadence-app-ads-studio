@@ -644,6 +644,58 @@ describe("live Meta account reporting", () => {
       { connection_id: "con_a", account_id: "act_1001", days: 7 },
     ]);
   });
+  test("unavailable previous report has no metrics and requires explicit fresh acknowledgement", async () => {
+    const reads = [];
+    const stale = { status: "previous_report_unavailable", report_receipt: "stale", connection_id: a.connection_id, account_id: a.account_id, days: 7 };
+    let response = stale;
+    const controller = new LiveMetaController(async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a, b], incomplete: false, reload_safe: true };
+      reads.push(args);
+      return response;
+    }, () => {});
+    await controller.loadAccounts();
+    await controller.read();
+    expect(controller.state.report).toBeNull();
+    expect(controller.state.staleReceipt).toBe("stale");
+    expect(reads).toHaveLength(1);
+    response = receipt(a, 7);
+    await controller.read();
+    expect(reads[1]).toEqual({ connection_id: "con_a", account_id: "act_1001", days: 7, after_receipt: "stale" });
+    response = stale;
+    await controller.read();
+    controller.period(3);
+    expect(controller.state.staleReceipt).toBeNull();
+    controller.period(7);
+    await controller.read();
+    controller.select(accountKey(b));
+    expect(controller.state.staleReceipt).toBeNull();
+    controller.select(accountKey(a));
+    response = { ...stale, account_id: b.account_id };
+    await controller.read();
+    expect(controller.state.staleReceipt).toBeNull();
+    expect(controller.state.error).toBe("outcome_unknown");
+  });
+  test("definitive no-charge decisions permit ordinary retry and validate scope", async () => {
+    const reads = [];
+    const decision = { status: "not_sent", reason: "insufficient_balance", connection_id: a.connection_id, account_id: a.account_id, days: 7 };
+    const responses = [decision, { ...decision, reason: "released" }, receipt(a, 7), { ...decision, days: 30 }];
+    const controller = new LiveMetaController(async (verb, args) => {
+      if (verb === "connections.ads.report.accounts") return { accounts: [a], incomplete: false, reload_safe: true };
+      reads.push(args);
+      return responses.shift();
+    }, () => {});
+    await controller.loadAccounts();
+    await controller.read();
+    expect(controller.state.notSent).toBe("insufficient_balance");
+    await controller.read();
+    expect(controller.state.notSent).toBe("released");
+    await controller.read();
+    expect(controller.state.report?.report_receipt).toBe("receipt");
+    expect(reads.slice(0, 3)).toEqual(Array(3).fill({ connection_id: "con_a", account_id: "act_1001", days: 7 }));
+    await controller.read();
+    expect(controller.state.notSent).toBeNull();
+    expect(controller.state.error).toBe("outcome_unknown");
+  });
   test("ambiguous defaults require selection and receipts fail closed", async () => {
     const controller = new LiveMetaController(async () => ({ accounts: [a, { ...b, is_default: true }], incomplete: true, reload_safe: true }), () => {});
     await controller.loadAccounts();
