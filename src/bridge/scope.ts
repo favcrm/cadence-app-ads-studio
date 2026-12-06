@@ -85,6 +85,9 @@ export const getCanvasReadOnly = (): boolean => current().getState().surface.rea
 export function useCanvasReadOnly(): boolean {
   return useSyncExternalStore(subscribeScope, getCanvasReadOnly);
 }
+export function usePrimarySurface(): boolean {
+  return useSyncExternalStore(subscribeScope, () => current().getState().surface.role === "primary" && !current().getState().surface.readOnly);
+}
 export function useScope(): ScopeSnapshot | null {
   return useSyncExternalStore(subscribeScope, getScope);
 }

@@ -29,6 +29,8 @@ describe("ads-studio built screen bundle contract", () => {
       "connections.assets",
       "connections.connect",
       "connections.ads.campaigns",
+      "connections.ads.report.accounts",
+      "connections.ads.report.read",
       "screen.route.patch",
     ]);
     expect(decl.views).toEqual(views);

@@ -1,7 +1,7 @@
 import { Button, ErrorNotice, Loading } from "@cadence/screen-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { patchRoute } from "../../bridge/route";
-import { scopeError, useCanvasReadOnly, useScope } from "../../bridge/scope";
+import { scopeError, useCanvasReadOnly, usePrimarySurface, useScope } from "../../bridge/scope";
 import {
   validateAccountInput,
   type CampaignStatus,
@@ -15,6 +15,7 @@ import { CreativesTab } from "./CreativesTab";
 import { DetailDrawer, type ActiveDrawer } from "./DetailDrawer";
 import { AdsLocaleProvider, useLocale } from "./locale";
 import { OverviewTab } from "./OverviewTab";
+import { LiveMetaReport } from "./LiveMetaReport";
 import {
   buildAccountPickerModel,
   confirmAndImportAccounts,
@@ -60,6 +61,7 @@ function Mounted() {
   const { t } = useLocale();
   const snapshot = useScope();
   const canvas = useCanvasReadOnly();
+  const primary = usePrimarySurface();
   const [unreachable, setUnreachable] = useState(false);
 
   const [data, setData] = useState<WorkspaceDataset | null>(null);
@@ -333,6 +335,10 @@ function Mounted() {
       ) : (
         <>
           {route.section === "overview" && (
+            <>
+            {primary && !canvas && snapshot.actions.includes("connections.ads.report.accounts") && snapshot.actions.includes("connections.ads.report.read") && (
+              <LiveMetaReport key={`${scope.installId}:${scope.digest}`} scope={scope} />
+            )}
             <OverviewTab
               accounts={data.accounts}
               campaigns={data.campaigns}
@@ -368,6 +374,7 @@ function Mounted() {
               onPrepareInvestigation={(id) => navigateReview("campaigns", id, "brief")}
               onShowSaved={() => navigateReview("overview", null, "saved")}
             />
+            </>
           )}
 
           {route.section === "campaigns" && campaignTarget && (

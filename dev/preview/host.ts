@@ -48,6 +48,30 @@ const TABLES = new Map<string, StoredRow[]>([
 
 let seq = 1;
 let googleFailOnce = false;
+const metaReloadFixture = new URLSearchParams(window.location.search).get("meta_reload") === "1";
+const metaFixtureKey = "ads-studio-preview-meta-reload";
+// AOS-861 shared qualification account fixture (the picker requests account totals).
+const metaReportAccounts = [
+  { connection_id: "con_meta_report_test", account_id: "act_600", name: "Same Brand", currency: "HKD", timezone: "Asia/Hong_Kong", is_default: true },
+  { connection_id: "con_meta_report_test", account_id: "act_601", name: "Same Brand", currency: "USD", timezone: "America/Los_Angeles", is_default: false },
+];
+const metaFixtureToday = Date.UTC(2026, 10, 8);
+type SyntheticReport = {
+  connection_id: unknown; account_id: unknown; days: unknown; since: string; until: string;
+  timezone: string; currency: string; fetched_at: string; attribution: string; status: string;
+  report_receipt: string; metrics: { spend: number; impressions: number; clicks: number; link_clicks: number; messaging_starts: null };
+};
+type MetaFixture = { count: number; attempts: Record<string, SyntheticReport> };
+let metaFixture: MetaFixture = metaReloadFixture
+  ? JSON.parse(sessionStorage.getItem(metaFixtureKey) ?? '{"count":0,"attempts":{}}')
+  : { count: 0, attempts: {} };
+function saveMetaFixture(): void {
+  if (metaReloadFixture) {
+    sessionStorage.setItem(metaFixtureKey, JSON.stringify(metaFixture));
+    document.documentElement.dataset.metaProviderReads = String(metaFixture.count);
+  }
+}
+saveMetaFixture();
 const state = {
   nonce: randomNonce(),
   generation: 1,
@@ -195,6 +219,49 @@ function handleCall(id: string, verb: string, args: Record<string, unknown>): vo
   if (!operations.includes(verb)) {
     return failReply(id, "forbidden", `Operation ${verb} is not declared by this screen`);
   }
+  if (verb === "connections.ads.report.accounts") {
+    okReply(id, { accounts: metaReportAccounts, incomplete: false, reload_safe: true });
+    return;
+  }
+  if (verb === "connections.ads.report.read") {
+    const selected = metaReportAccounts.find(
+      (account) => account.connection_id === args.connection_id && account.account_id === args.account_id,
+    );
+    if (!selected || ![3, 7, 30].includes(args.days as number) ||
+        Object.keys(args).some((key) => !["connection_id", "account_id", "days", "after_receipt", "recover_only"].includes(key)) ||
+        (args.after_receipt !== undefined && typeof args.after_receipt !== "string") ||
+        (args.recover_only !== undefined && args.recover_only !== true) ||
+        (args.recover_only === true && args.after_receipt !== undefined)) {
+      return failReply(id, "invalid", "Invalid synthetic report request");
+    }
+    const key = JSON.stringify([args.connection_id, args.account_id, args.days]);
+    let report = metaFixture.attempts[key];
+    if (!report && args.recover_only === true) {
+      return failReply(id, "report_not_started", "No synthetic report attempt exists");
+    }
+    if (!report && args.after_receipt !== undefined) {
+      return failReply(id, "report_unavailable", "No synthetic report receipt exists");
+    }
+    if (!report || args.after_receipt === report.report_receipt) {
+      const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+      report = {
+        connection_id: selected.connection_id, account_id: selected.account_id, days: args.days,
+        since: date(metaFixtureToday - (args.days as number) * 86400000), until: "2026-11-07",
+        timezone: selected.timezone, currency: selected.currency,
+        fetched_at: "2026-11-08T12:00:00Z", attribution: "7d_click", status: "complete",
+        report_receipt: `synthetic_${++metaFixture.count}`,
+        metrics: { spend: 14.28, impressions: 205, clicks: 30, link_clicks: 20, messaging_starts: null },
+      };
+      metaFixture.attempts[key] = report;
+      saveMetaFixture();
+      if (metaReloadFixture && metaFixture.count === 1) {
+        return failReply(id, "report_outcome_unknown", "Synthetic report outcome unknown");
+      }
+    }
+    okReply(id, report);
+    return;
+  }
+
 
   if (verb === "screen.route.patch") {
     if (typeof args.section === "string" && SECTIONS.some((s) => s.id === args.section)) {
@@ -549,6 +616,8 @@ btnLocale.addEventListener("click", () => {
 
 btnReset.addEventListener("click", () => {
   for (const rows of TABLES.values()) rows.length = 0;
+  metaFixture = { count: 0, attempts: {} };
+  saveMetaFixture();
   state.section = "overview";
   state.recordId = null;
   state.params = {};
