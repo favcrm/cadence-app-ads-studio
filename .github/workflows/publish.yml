@@ -44,14 +44,11 @@ jobs:
 
       - name: Install the exact pinned Cadence CLI
         env:
-          CADENCE_VERSION: ${{ inputs.cadence_version || vars.CADENCE_TARGET_VERSION }}
+          # Match the CI checker release that recognizes the Meta screen report operations.
+          CADENCE_VERSION: ${{ inputs.cadence_version || 'v0.7.0-beta.3' }}
         run: |
           set -euo pipefail
-          if [ -z "${CADENCE_VERSION:-}" ]; then
-            echo "Set the cadence_version input or the CADENCE_TARGET_VERSION repository variable." >&2
-            echo "A qualification against 'the latest release' is not reproducible; pin the target." >&2
-            exit 1
-          fi
+          # A qualification against 'latest' is not reproducible; pin the target.
           version="${CADENCE_VERSION#v}"
           archive="cadence-v${version}-x86_64-linux.tar.gz"
           curl --fail --location --retry 3 \

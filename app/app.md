@@ -1,7 +1,7 @@
 ---
 app: ads-studio
 title: Ads Studio
-version: '0.9.1'
+version: '0.10.0'
 summary: Cross-channel Meta Ads and Google Ads console for spend guardrails, owner-approved live changes, and Workspace media pointers.
 needs:
   connections: []
@@ -34,6 +34,11 @@ listing:
       tagline: 統一檢視 Meta 與 Google 廣告支出並以負責人審批控管變更
       summary: 在同一工作區追蹤 Meta 與 Google 廣告活動、設定每日支出護欄、透過主頁審批控管預算與狀態調整，並管理工作區素材指標。
   changes:
+    - version: '0.10.0'
+      notes:
+        - Choose a Meta account in Overview and request a report for the last 3, 7, or 30 completed account days
+        - Retry an unfinished report after reload without starting a second request
+      keeps: Existing saved reports, connection defaults, and approval controls stay intact
     - version: '0.9.1'
       notes:
         - Open saved campaign evidence from Campaigns and return with the list filters intact
@@ -55,12 +60,6 @@ listing:
         - Persist selected ad accounts first and import existing campaigns plus 7-day metrics sequentially via host read verb
         - Distinguish Google MCC manager accounts from client accounts, expired connections, and empty account lists
         - Keep individual ad import out of scope (Campaigns only) with per-account Retry sync on partial failures
-      keeps: Existing ad accounts, campaigns, staged proposals, creative pointers, and audit events stay unchanged
-    - version: '0.6.0'
-      notes:
-        - Simplify Accounts with platform-grouped enabled or disabled toggles and inline daily spend limit editing
-        - Connect Meta Ads and Google Ads directly from the Accounts drawer without leaving to workspace Settings
-        - Prompt inline Reconnect when an existing platform connection expires
       keeps: Existing ad accounts, campaigns, staged proposals, creative pointers, and audit events stay unchanged
 ---
 
