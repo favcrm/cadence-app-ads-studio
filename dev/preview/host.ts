@@ -50,6 +50,12 @@ let seq = 1;
 let googleFailOnce = false;
 const metaReloadFixture = new URLSearchParams(window.location.search).get("meta_reload") === "1";
 const metaFixtureKey = "ads-studio-preview-meta-reload";
+// AOS-861 shared qualification account fixture (the picker requests account totals).
+const metaReportAccounts = [
+  { connection_id: "con_meta_report_test", account_id: "act_600", name: "Same Brand", currency: "HKD", timezone: "Asia/Hong_Kong", is_default: true },
+  { connection_id: "con_meta_report_test", account_id: "act_601", name: "Same Brand", currency: "USD", timezone: "America/Los_Angeles", is_default: false },
+];
+const metaFixtureToday = Date.UTC(2026, 10, 8);
 type SyntheticReport = {
   connection_id: unknown; account_id: unknown; days: unknown; since: string; until: string;
   timezone: string; currency: string; fetched_at: string; attribution: string; status: string;
@@ -214,16 +220,14 @@ function handleCall(id: string, verb: string, args: Record<string, unknown>): vo
     return failReply(id, "forbidden", `Operation ${verb} is not declared by this screen`);
   }
   if (verb === "connections.ads.report.accounts") {
-    okReply(id, { accounts: [
-      { connection_id: "synthetic_connection_a", account_id: "act_1001", name: "Synthetic account A", currency: "HKD", timezone: "UTC", is_default: true },
-      { connection_id: "synthetic_connection_b", account_id: "act_1002", name: "Synthetic account B", currency: "USD", timezone: "UTC", is_default: false },
-    ], incomplete: false, reload_safe: true });
+    okReply(id, { accounts: metaReportAccounts, incomplete: false, reload_safe: true });
     return;
   }
   if (verb === "connections.ads.report.read") {
-    const valid = (args.connection_id === "synthetic_connection_a" && args.account_id === "act_1001") ||
-      (args.connection_id === "synthetic_connection_b" && args.account_id === "act_1002");
-    if (!valid || ![3, 7, 30].includes(args.days as number) ||
+    const selected = metaReportAccounts.find(
+      (account) => account.connection_id === args.connection_id && account.account_id === args.account_id,
+    );
+    if (!selected || ![3, 7, 30].includes(args.days as number) ||
         Object.keys(args).some((key) => !["connection_id", "account_id", "days", "after_receipt", "recover_only"].includes(key)) ||
         (args.after_receipt !== undefined && typeof args.after_receipt !== "string") ||
         (args.recover_only !== undefined && args.recover_only !== true) ||
@@ -239,16 +243,14 @@ function handleCall(id: string, verb: string, args: Record<string, unknown>): vo
       return failReply(id, "report_unavailable", "No synthetic report receipt exists");
     }
     if (!report || args.after_receipt === report.report_receipt) {
-      const now = new Date();
-      const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
       const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
       report = {
-        connection_id: args.connection_id, account_id: args.account_id, days: args.days,
-        since: date(end - (args.days as number) * 86400000), until: date(end - 86400000),
-        timezone: "UTC", currency: args.account_id === "act_1001" ? "HKD" : "USD",
-        fetched_at: now.toISOString(), attribution: "7d_click", status: "complete",
+        connection_id: selected.connection_id, account_id: selected.account_id, days: args.days,
+        since: date(metaFixtureToday - (args.days as number) * 86400000), until: "2026-11-07",
+        timezone: selected.timezone, currency: selected.currency,
+        fetched_at: "2026-11-08T12:00:00Z", attribution: "7d_click", status: "complete",
         report_receipt: `synthetic_${++metaFixture.count}`,
-        metrics: { spend: 123.45, impressions: 1000, clicks: 30, link_clicks: 20, messaging_starts: null },
+        metrics: { spend: 14.28, impressions: 205, clicks: 30, link_clicks: 20, messaging_starts: null },
       };
       metaFixture.attempts[key] = report;
       saveMetaFixture();
