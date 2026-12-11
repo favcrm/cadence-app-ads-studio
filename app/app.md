@@ -1,7 +1,7 @@
 ---
 app: ads-studio
 title: Ads Studio
-version: '0.10.0'
+version: '0.10.1'
 summary: Cross-channel Meta Ads and Google Ads console for spend guardrails, owner-approved live changes, and Workspace creative assets.
 needs:
   connections: []
@@ -52,6 +52,10 @@ listing:
         - 將即時廣告活動與廣告組合變更提交至 Cadence 主頁由負責人審核
         - 連結並管理儲存於工作區檔案的圖片與影片廣告素材
   changes:
+    - version: '0.10.1'
+      notes:
+        - Add bilingual Hong Kong and Taiwan Chinese catalogue copy alongside polished English descriptions
+      keeps: Existing ad accounts, saved reports, connection defaults, and approval controls stay intact
     - version: '0.10.0'
       notes:
         - Choose a Meta account in Overview and request a report for the last 3, 7, or 30 completed account days
@@ -72,13 +76,6 @@ listing:
         - Simplify navigation to Overview, Campaigns, Creatives, and Accounts with compatible v1 storage
         - Update bundled skills for Meta conversions, adsets, ads, Google search terms, and UI, MCP, CLI
       keeps: Existing ad accounts, campaigns, historical proposals rows, creative pointers, and audit events stay intact
-    - version: '0.7.0'
-      notes:
-        - Open focused Accounts picker immediately on post-OAuth return with sole preselect and explicit multi-select
-        - Persist selected ad accounts first and import existing campaigns plus 7-day metrics sequentially via host read verb
-        - Distinguish Google MCC manager accounts from client accounts, expired connections, and empty account lists
-        - Keep individual ad import out of scope (Campaigns only) with per-account Retry sync on partial failures
-      keeps: Existing ad accounts, campaigns, staged proposals, creative pointers, and audit events stay unchanged
 ---
 
 # Ads Studio
